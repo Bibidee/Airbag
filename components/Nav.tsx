@@ -11,7 +11,7 @@ export function Nav() {
   useEffect(() => setOpen(false), [p]);
   return (
     <header className="fixed inset-x-0 top-3 z-40 px-3 sm:px-6">
-      <div className="glass mx-auto max-w-5xl rounded-full shadow-[var(--shadow-lg)]">
+      <div className={`glass mx-auto max-w-5xl shadow-[var(--shadow-lg)] ${open ? "rounded-[28px] bg-card! md:rounded-full md:bg-transparent!" : "rounded-full"}`}>
         <div className="flex items-center gap-2 py-2 pl-4 pr-2 sm:gap-3">
           <Link href="/" className="flex items-center gap-2" aria-label="Airbag home">
             <span className="relative grid h-7 w-7 place-items-center rounded-full bg-signal"><span className="h-2.5 w-2.5 rounded-full bg-on-signal" /></span>
