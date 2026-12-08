@@ -44,7 +44,7 @@ export default function ReplayView() {
     <div className="space-y-10">
       <section>
         <p className="num text-xs uppercase tracking-widest text-ink-3">Wick Replay · 2026 backtest · real prices</p>
-        <h1 className="disp mt-1 text-4xl leading-[1.05] sm:text-5xl">Did it actually help?<br /><span className="text-signal">Sometimes. Here is every miss.</span></h1>
+        <h1 className="disp mt-1 text-4xl leading-[1.05] sm:text-5xl">Did it actually help?<br /><span className="text-signal-ink">Sometimes. Here is every miss.</span></h1>
         <p className="mt-3 max-w-2xl text-ink-2">{d.params.notional ? `A $${d.params.notional} SOL long` : "A SOL long"} opened at every 12-hour mark in each 2026 monthly Kalshi “how low will SOL get” series; four arms, the same ${d.params.budget} budget, the same sell-before-touch rule. Nothing here is cherry-picked: totals are over every episode, and the featured cases below follow a published selection rule.</p>
         <div className="mt-4 flex flex-wrap gap-1.5 text-xs">{d.labels.real.slice(0, 3).map((l: string) => <span key={l} className="rounded-full bg-safe-bg px-2.5 py-1 text-safe">REAL · {l.split("(")[0].trim()}</span>)}<span className="rounded-full bg-model-bg px-2.5 py-1 text-model">MODEL · expiry-hedge prices</span><span className="rounded-full bg-model-bg px-2.5 py-1 text-model">ASSUMED · latency {d.params.tapSec + d.params.fillSec + d.params.depositSec}s</span></div>
       </section>

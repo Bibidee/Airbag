@@ -1,7 +1,7 @@
 import Link from "next/link";
 import LiveApp from "@/components/LiveApp";
 
-const btnP = "inline-flex items-center rounded-full bg-signal px-5 py-3 text-[15px] font-semibold text-paper transition-opacity hover:opacity-85";
+const btnP = "inline-flex items-center rounded-full bg-signal px-5 py-3 text-[15px] font-semibold text-on-signal transition-opacity hover:opacity-85";
 const btnS = "inline-flex items-center rounded-full border border-line px-5 py-3 text-[15px] font-semibold transition-opacity hover:opacity-85";
 
 const steps = [
@@ -28,7 +28,7 @@ export default function Home() {
     <div className="space-y-24 sm:space-y-28">
       <section className="flex flex-wrap items-center gap-x-14 gap-y-12 pt-10 sm:pt-16">
         <div className="min-w-[300px] flex-1 space-y-7">
-          <p className="eyebrow !text-signal">Liquidation protection · one Phoenix SOL long</p>
+          <p className="eyebrow !text-signal-ink">Liquidation protection · one Phoenix SOL long</p>
           <h1 className="disp text-[3.1rem] leading-[0.98] sm:text-[4.75rem]">Buy the airbag before the wick.</h1>
           <p className="max-w-[520px] text-lg leading-relaxed text-ink-3">Airbag prices a Kalshi touch contract on SOL’s monthly low, buys it through DFlow, and watches your position. If the wick comes, you rescue it in one tap. Every step is signed by you.</p>
           <div className="flex flex-wrap gap-3">
@@ -40,7 +40,7 @@ export default function Home() {
         <div className="min-w-[300px] max-w-[440px] flex-1 space-y-5 rounded-[20px] border border-line bg-card p-7 shadow-[0_12px_32px_rgba(0,0,0,.35)]">
           <div className="flex items-center justify-between">
             <span className="eyebrow !text-ink">SOL-PERP long</span>
-            <span className="eyebrow rounded-full border border-line px-2.5 py-1 !text-[11px] !text-signal">Demo data</span>
+            <span className="eyebrow rounded-full border border-line px-2.5 py-1 !text-[11px] !text-signal-ink">Demo data</span>
           </div>
           {[["Mark price", "$142.00", ""], ["Liquidation", "$118.40", "text-danger"], ["Distance", "16.6%", ""]].map(([k, v, c]) => (
             <div key={k} className="flex items-center justify-between"><span className="text-sm text-ink-3">{k}</span><span className={`num text-xl ${c}`}>{v}</span></div>
@@ -51,18 +51,18 @@ export default function Home() {
       </section>
 
       <section id="how" className="space-y-10">
-        <p className="eyebrow !text-signal">How it works</p>
+        <p className="eyebrow !text-signal-ink">How it works</p>
         <h2 className="disp max-w-[720px] text-4xl leading-[1.02] sm:text-5xl">Four steps. You sign the two that move money.</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {steps.map(([n, t, d]) => (
-            <div key={n} className="space-y-3.5 rounded-2xl border border-line bg-card p-6"><p className="eyebrow !text-signal">{n}</p><h3 className="disp text-3xl leading-none">{t}</h3><p className="text-sm leading-relaxed text-ink-3">{d}</p></div>
+            <div key={n} className="space-y-3.5 rounded-2xl border border-line bg-card p-6"><p className="eyebrow !text-signal-ink">{n}</p><h3 className="disp text-3xl leading-none">{t}</h3><p className="text-sm leading-relaxed text-ink-3">{d}</p></div>
           ))}
         </div>
         <p className="rounded-xl border border-dashed border-line px-5 py-4 text-sm text-ink-3">Sale and deposit are separate user-signed transactions, never atomic. A position counts as rescued only after Phoenix credits the deposit and it is still alive.</p>
       </section>
 
       <section id="replay" className="space-y-8">
-        <p className="eyebrow !text-signal">Wick Replay · model-priced simulation</p>
+        <p className="eyebrow !text-signal-ink">Wick Replay · model-priced simulation</p>
         <h2 className="disp max-w-[760px] text-4xl leading-[1.02] sm:text-5xl">Same $33 budget, three ways to survive.</h2>
         <p className="max-w-[720px] text-ink-3">245 historical entries per leverage level, replayed against the same path: no hedge, a margin top-up, and Airbag. Counts are liquidations out of 245. Option prices are modeled, not fills.</p>
         <div className="overflow-hidden rounded-2xl border border-line bg-card">
@@ -73,7 +73,7 @@ export default function Home() {
             <div key={lev} className="grid grid-cols-[56px_repeat(3,1fr)] items-center gap-2 border-t border-line px-4 py-5 sm:grid-cols-[72px_repeat(3,1fr)] sm:gap-4 sm:px-6">
               <span className="disp text-3xl">{lev}</span>
               {cells.map(([n, a], i) => (
-                <div key={i}><p className={`num text-xl font-medium sm:text-3xl ${i === 2 ? "text-signal" : ""}`}>{n}</p><p className="num text-xs text-ink-3">{a}</p></div>
+                <div key={i}><p className={`num text-xl font-medium sm:text-3xl ${i === 2 ? "text-signal-ink" : ""}`}>{n}</p><p className="num text-xs text-ink-3">{a}</p></div>
               ))}
             </div>
           ))}
@@ -83,7 +83,7 @@ export default function Home() {
       </section>
 
       <section id="limits" className="space-y-10">
-        <p className="eyebrow !text-signal">Honest limits</p>
+        <p className="eyebrow !text-signal-ink">Honest limits</p>
         <h2 className="disp text-4xl leading-[1.02] sm:text-5xl">What Airbag is not.</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {limits.map(([t, d]) => <div key={t} className="space-y-2.5 rounded-2xl border border-line p-6"><h3 className="disp text-[26px] leading-[1.05]">{t}</h3><p className="text-sm leading-relaxed text-ink-3">{d}</p></div>)}
@@ -91,7 +91,7 @@ export default function Home() {
       </section>
 
       <section id="live" className="space-y-6">
-        <p className="eyebrow !text-signal">Live check</p>
+        <p className="eyebrow !text-signal-ink">Live check</p>
         <LiveApp />
       </section>
 
