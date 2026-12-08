@@ -20,6 +20,8 @@ export default function LiveApp() {
   const { acct, openModal, disconnect } = useWallet();
   const [trader, setTrader] = useState<any>(null);
   const [mk, setMk] = useState<any>(null);
+  const [st, setSt] = useState<any>(null); // /api/status: authoritative service readiness (Helius, Phoenix, DFlow, Kalshi)
+  const [sub, setSub] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [, tick] = useState(0);
@@ -27,13 +29,16 @@ export default function LiveApp() {
   useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(i); }, []);
 
   const loadMarkets = useCallback(async () => { try { const r = await fetch("/api/markets"); const j = await r.json(); if (!r.ok) throw new Error(j.error); setMk({ ...j, fetchedAt: Date.now() }); } catch (e) { setErr(`Markets: ${(e as Error).message}`); } }, []);
-  const loadTrader = useCallback(async (a: string) => {
+  const loadStatus = useCallback(async () => { try { const r = await fetch("/api/status"); if (r.ok) setSt(await r.json()); } catch { /* leave readiness unknown */ } }, []);
+  const loadTrader = useCallback(async (a: string, s: number | null) => {
     setBusy(true); setErr(null);
-    try { const r = await fetch(`/api/phoenix/trader?authority=${a}`); const j = await r.json(); if (!r.ok) throw new Error(r.status === 429 ? "Rate limited, retry shortly." : "Phoenix is unavailable right now."); setTrader({ ...j, at: Date.now() }); }
+    try { const r = await fetch(`/api/phoenix/trader?authority=${a}${s === null ? "" : `&sub=${s}`}`); const j = await r.json(); if (!r.ok) throw new Error(r.status === 429 ? "Rate limited, retry shortly." : "Phoenix is unavailable right now."); setTrader({ ...j, at: Date.now() }); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }, []);
   useEffect(() => { loadMarkets(); const i = setInterval(loadMarkets, 20_000); return () => clearInterval(i); }, [loadMarkets]);
-  useEffect(() => { if (!acct) return; loadTrader(acct.address); const i = setInterval(() => loadTrader(acct.address), 15_000); return () => clearInterval(i); }, [acct, loadTrader]);
+  useEffect(() => { loadStatus(); }, [loadStatus]);
+  useEffect(() => { setSub(null); setTrader(null); }, [acct?.address]);
+  useEffect(() => { if (!acct) return; loadTrader(acct.address, sub); const i = setInterval(() => loadTrader(acct.address, sub), 15_000); return () => clearInterval(i); }, [acct, sub, loadTrader]);
 
 
   const pos = trader?.result?.ok ? trader.result.position : null;
@@ -63,28 +68,36 @@ export default function LiveApp() {
       {acct && busy && !trader && <p className="text-center text-ink-3" aria-busy="true">Reading your Phoenix account…</p>}
       {trader?.result && !trader.result.ok && (
         <Card title="This account is not eligible for V1"><ul className="space-y-2">{trader.result.rejections.map((r: any) => <li key={r.code} className="rounded-xl bg-warn-bg p-3 text-sm text-warn"><b>{REJ[r.code] ?? r.code}</b>{r.message && r.message !== REJ[r.code] ? <span className="block text-xs">{r.message}</span> : null}</li>)}</ul>
+          {trader.result.rejections.find((r: any) => r.code === "ambiguous_accounts")?.subaccounts && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm"><span className="text-ink-2">Which Phoenix subaccount?</span>
+              {trader.result.rejections.find((r: any) => r.code === "ambiguous_accounts").subaccounts.map((i: number) => <button key={i} onClick={() => setSub(i)} className="btn num rounded-full border border-line px-3 py-1.5 hover:border-ink">Subaccount {i}</button>)}</div>)}
           <p className="mt-3 text-xs text-ink-3">V1 protects one SOL long with USDC collateral and no other positions or resting orders. We do not guess about anything else.</p></Card>)}
 
-      {pos && pick && trader && (
+      {pos && pos.liqPrice <= 0 && trader && (
+        <Card title="No liquidation price right now"><p className="text-sm text-ink-2">Phoenix reports this account as not liquidatable at its current state ({pos.collateralUsdc.toLocaleString("en-US", { maximumFractionDigits: 0 })} USDC collateral against {pos.sizeSol} SOL, about {pos.leverage.toFixed(2)}× leverage). There is nothing for Airbag to protect until leverage rises.</p></Card>)}
+      {pos && pos.liqPrice > 0 && pick && trader && (
         <div className="grid gap-5 md:grid-cols-2">
           <div className="space-y-5">
             <PositionCard perp={pos.perp} mark={trader.price.price} liq={pos.liqPrice} leverage={pos.leverage} source={pos.liqSource === "phoenix" ? "Phoenix's own liquidation price" : "Computed (Phoenix did not report one)"} tag={<Tag kind="live">Live</Tag>} />
             <Notify liq={pos.liqPrice} mark={trader.price.price} />
             <Card title="Where you stand"><Gauge liq={pos.liqPrice} mark={trader.price.price} strike={pick.ok ? pick.strike.strikeUsd : undefined} />
-              <p className="mt-1 text-xs text-ink-3">Mark shown is {trader.price.source}, {Math.round((now - trader.at + trader.price.ageMs) / 1000)}s old.</p></Card>
+              <p className="mt-1 text-xs text-ink-3">{trader.price.isMark ? "Price shown is Phoenix's mark price" : <b className="text-warn">Mark price unavailable: showing the last trade print, which can differ from the mark.</b>} About {Math.round((now - trader.at + trader.price.ageMs) / 1000)}s old. Liquidation distance is an estimate from Phoenix's own liquidation price.</p></Card>
           </div>
           <div className="space-y-5">
             <QuoteCard pick={pick} size={size} perp={pos.perp} ageMs={mkAge} stale={mk?.listStale} tag={<Tag kind="real">Kalshi quotes</Tag>} />
             <Card title="Buying protection">
-              {dfl?.liveTradingEnabled ? <p className="text-sm text-ink-2">Route verified.</p> : (
-                <div role="status" className="rounded-xl bg-warn-bg p-3 text-sm text-warn"><b>Purchase is disabled.</b> {dfl?.reason ?? "Checking DFlow…"}<span className="mt-1 block text-xs">Airbag never simulates a fill in live mode. Try the <a className="underline" href="/demo">Demo</a> for the full flow, or the <a className="underline" href="/replay">Wick Replay</a> for the evidence.</span></div>)}
-              <button disabled className="mt-3 w-full cursor-not-allowed rounded-xl bg-paper-2 px-4 py-3 font-semibold text-ink-3" aria-disabled="true">Buy protection (unavailable)</button>
+              <div role="status" className="rounded-xl bg-warn-bg p-3 text-sm text-warn"><b>Purchase is not available in this build.</b>
+                <span className="mt-1 block">Airbag does not yet have a connected transaction flow: it cannot build, sign or submit a purchase, a sale or a Phoenix deposit from this page, whatever the provider probe says.</span>
+                <span className="mt-1 block text-xs">{dfl?.liveTradingEnabled ? "The provider probe reports the DFlow routes as reachable, but that alone does not establish a verified, permitted market." : (dfl?.reason ?? "Checking DFlow…")}</span>
+                <span className="mt-1 block text-xs">Nothing is simulated here. Try the <a className="underline" href="/demo">Demo</a> (scripted, no funds) for the full flow, or the <a className="underline" href="/replay">Wick Replay</a> for historical evidence.</span></div>
+              <button disabled className="mt-3 w-full cursor-not-allowed rounded-xl bg-paper-2 px-4 py-3 font-semibold text-ink-3" aria-disabled="true">Buy protection (not available)</button>
             </Card>
           </div>
         </div>)}
 
       <Card title="Readiness checks"><dl>
-        <Row k="Helius RPC" v={<Ok v={mk ? true : null} />} />
+        <Row k="Helius RPC (live getSlot)" v={<Ok v={st ? st.helius.ok : null} />} hint={st && !st.helius.ok ? st.helius.detail : st?.helius.detail} />
+        <Row k="Phoenix mark price" v={<Ok v={st ? st.phoenix.ok : null} />} hint={st?.phoenix.detail} />
         <Row k="Kalshi order books" v={<Ok v={mk ? !mk.quotes.every((q: any) => q.error) : null} />} />
         <Row k="DFlow trade route (quotes)" v={<Ok v={dfl ? dfl.quote.ok : null} />} />
         <Row k="DFlow outcome-token metadata" v={<Ok v={dfl ? dfl.metadataApi.ok : null} />} hint={dfl && !dfl.metadataApi.ok ? dfl.metadataApi.detail : undefined} />

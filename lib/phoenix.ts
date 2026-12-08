@@ -10,7 +10,7 @@ export const SOL_BASE_LOTS_DECIMALS = 2; // from /v1/view/exchange/market/SOL (b
 export type RejectionCode =
   | "no_account" | "no_position" | "not_sol" | "short" | "multiple_positions" | "open_orders" | "spot_collateral"
   | "isolated_only" | "ambiguous_accounts" | "bad_state";
-export interface Rejection { code: RejectionCode; message: string }
+export interface Rejection { code: RejectionCode; message: string; /** for ambiguous_accounts: the subaccount indices to choose from */ subaccounts?: number[] }
 
 export interface PhoenixPosition {
   authority: string; traderPdaIndex: number; subaccountIndex: number; traderKey: string | null;
@@ -26,6 +26,30 @@ export interface PhoenixPosition {
 }
 export type ParseResult = { ok: true; position: PhoenixPosition; notes: string[] } | { ok: false; rejections: Rejection[] };
 
+/**
+ * JSON-safe view of a position for the API/browser. All BigInt fields become decimal strings (exact, micro-USDC)
+ * and a convenience USDC number. NEVER pass a PhoenixPosition straight to JSON.stringify/NextResponse.json: BigInt throws.
+ */
+export interface PositionDto extends Omit<PhoenixPosition, "collateralMicro" | "effectiveCollateralMicro" | "maintenanceMarginMicro"> {
+  collateralMicro: string; effectiveCollateralMicro: string; maintenanceMarginMicro: string;
+  collateralUsdc: number; effectiveCollateralUsdc: number; maintenanceMarginUsdc: number;
+}
+export type ParseResultDto = { ok: true; position: PositionDto; notes: string[] } | { ok: false; rejections: Rejection[] };
+
+export function toPositionDto(p: PhoenixPosition): PositionDto {
+  const { collateralMicro, effectiveCollateralMicro, maintenanceMarginMicro, ...rest } = p;
+  return {
+    ...rest,
+    collateralMicro: collateralMicro.toString(), effectiveCollateralMicro: effectiveCollateralMicro.toString(), maintenanceMarginMicro: maintenanceMarginMicro.toString(),
+    collateralUsdc: Number(collateralMicro) / 1e6, effectiveCollateralUsdc: Number(effectiveCollateralMicro) / 1e6, maintenanceMarginUsdc: Number(maintenanceMarginMicro) / 1e6,
+  };
+}
+export function toResultDto(r: ParseResult): ParseResultDto { return r.ok ? { ok: true, notes: r.notes, position: toPositionDto(r.position) } : r; }
+/** The exact JSON body of GET /api/phoenix/trader (success path). Contains no BigInt by construction. */
+export function buildTraderBody(state: any, px: { price: number }, sub: number | undefined, baseLotsDecimals = SOL_BASE_LOTS_DECIMALS) {
+  return { result: toResultDto(parseTraderState(state, px.price, baseLotsDecimals, { subaccountIndex: sub })), price: px, fetchedAt: Date.now() };
+}
+
 const num = (x: unknown): number => Number(x);
 const big = (x: unknown): bigint => { try { return BigInt(String(x ?? "0").split(".")[0]); } catch { return 0n; } };
 
@@ -40,7 +64,7 @@ export function parseTraderState(state: any, markPrice: number, baseLotsDecimals
   if (opts.subaccountIndex !== undefined) candidates = withPositions.filter((s) => s.subaccountIndex === opts.subaccountIndex);
   const solLongs = candidates.filter((s) => (s.positions ?? []).some((p: any) => p.symbol === "SOL" && big(p.basePositionLots) > 0n));
   if (solLongs.length > 1 && opts.subaccountIndex === undefined) {
-    return { ok: false, rejections: [{ code: "ambiguous_accounts", message: `${solLongs.length} Phoenix subaccounts hold a SOL long (${solLongs.map((s) => s.subaccountIndex).join(", ")}). Choose one account explicitly; Airbag never guesses where to send margin.` }] };
+    return { ok: false, rejections: [{ code: "ambiguous_accounts", message: `${solLongs.length} Phoenix subaccounts hold a SOL long (${solLongs.map((s) => s.subaccountIndex).join(", ")}). Choose one account explicitly; Airbag never guesses where to send margin.`, subaccounts: solLongs.map((s) => s.subaccountIndex) }] };
   }
   const sub = solLongs[0] ?? candidates[0];
   if (!sub) return { ok: false, rejections: [{ code: "no_position", message: "The selected account has no open position." }] };
