@@ -17,3 +17,13 @@ A mock Wallet Standard wallet is injected and every `/api/*` call is answered wi
 
 ## Not covered
 Signing with a real Phantom/Solflare extension, a real Jupiter fill, a real Phoenix credit on mainnet, and a KV-backed global rate budget. Set `CHROMIUM_PATH` if your Chromium is not Playwright's default.
+
+## Final verification record (8 Dec 2026, commit 0d574ed plus URL fixes)
+
+Run without spending funds:
+
+* Unit tests 214/214, `tsc --noEmit` clean, replay regenerates byte-identically, browser tests 38/38 (mock wallet, canned API answers), GitHub Actions green on 0d574ed.
+* Production (https://the-wicklift.vercel.app, region fra1): `/`, `/api/status` (Helius, Phoenix, Kalshi probes OK; DFlow live trading off by design) and `/api/jupiter/markets` (live Polymarket SOL dip markets, trading active) respond correctly. Production has `HELIUS_API_KEY` set; `WICKLIFT_TICKET_SECRET` and `JUPITER_API_KEY` are not set (tickets then derive from the Helius key; Jupiter runs keyless at its public rate limit).
+* Guards probed on a local production build: malformed bodies are rejected on reconcile, order, execute, convert and deposit; a missing or US country is refused before any order is built; forged tickets are refused; the home HTML contains no `api-key=`.
+
+**Not executed, by design:** the mainnet lifecycle (Jupiter buy, fill, sale, JupUSD→USDC swap, Phoenix deposit with credit) and signing through a real wallet extension. No real-money transaction has been sent, so none of those steps is claimed as verified on mainnet. Steps for the owner: `docs/mainnet-roundtrip.md`.

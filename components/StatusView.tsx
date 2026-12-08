@@ -28,7 +28,7 @@ export default function StatusView() {
           <li><b className="text-ink">Not done:</b> no real-money transaction has been made. The Jupiter round trip needs the owner’s wallet and funds (docs/mainnet-roundtrip.md); Kalshi via DFlow stays disabled while its metadata host is unreachable.</li>
           <li><b className="text-ink">Rate policy:</b> Jupiter keyless 0.5 requests per second (through a shared limiter), DFlow about one per second, 5-minute discovery cache, 10-minute metadata cache, Retry-After honored, stale data flagged. <span className="num text-xs">limiter: {JSON.stringify(s.kalshi.limiter)}</span></li>
         </ul>
-        <div className="mt-4 flex flex-wrap gap-3 text-sm underline underline-offset-4"><a href="/replay.json">replay.json</a><a href="https://github.com/Bibidee/Airbag">Source (MIT)</a><a href="https://github.com/Bibidee/Airbag/blob/main/docs/security.md">Security notes</a></div>
+        <div className="mt-4 flex flex-wrap gap-3 text-sm underline underline-offset-4"><a href="/replay.json">replay.json</a><a href="https://github.com/Bibidee/Wicklift">Source (MIT)</a><a href="https://github.com/Bibidee/Airbag/blob/main/docs/security.md">Security notes</a></div>
       </Card>
     </div>
   );

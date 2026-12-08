@@ -8,4 +8,4 @@ Project `wicklift`, production alias https://the-wicklift.vercel.app, functions 
 4. Optional: `JUPITER_API_KEY` (raises the limit from the keyless 0.5 requests per second), `JUPITER_PROGRAM_IDS`, `JUPITER_COSIGNERS`, `JUPITER_ORDER_CAP_USDC_MICRO` (default $100), `KV_REST_API_URL` / `KV_REST_API_TOKEN` for a global rate budget, Turnstile keys for the optional alert list, and the legacy `DFLOW_*` variables. See `.env.example`.
 5. Smoke test: `BASE_URL=https://the-wicklift.vercel.app npx playwright test`.
 
-Production is deployed from `main`. Renaming the GitHub repository from `Airbag` to `Wicklift` is a GitHub settings action; GitHub redirects the old URL and Vercel follows the rename.
+Production is deployed from `main`. The GitHub repository was renamed from `Airbag` to `Wicklift`; GitHub redirects the old URL.

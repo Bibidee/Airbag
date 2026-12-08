@@ -22,5 +22,5 @@ Every "rescue proceeds" figure in the planner and demo is a projection:
 Depth is an assumption (stress tests at 50%, 25%, 10% sellable); funding is unmodelled; the liquidation fee is undocumented; episodes overlap heavily (about nine independent months); Coinbase proxies Kalshi's index; the expiry comparator is model-priced; latency is assumed; one year, one asset; top-of-book only; 10× results are poor. The replay describes the Kalshi contract, **not** the Jupiter/Polymarket one.
 
 ## Platform
-* Rate limiting is per serverless instance unless a KV budget is configured.
+* Rate limiting and the operation-ticket single-use memory are per serverless instance (unless a KV budget is configured); the Jupiter request id is the cross-instance backstop against replays.
 * Not independently audited. Not financial advice. Contingent margin is not a guarantee.

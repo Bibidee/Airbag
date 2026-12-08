@@ -4,7 +4,7 @@
 
 **Deadline:** Tue 8 Dec 2026, 4:00 pm ET (10:00 pm Lagos), per the official hackathon page; check the form's exact fields.
 **Name:** Wicklift · **Tagline:** More room before liquidation.
-**Live app:** https://the-wicklift.vercel.app · **Source:** this repository (MIT; GitHub path `Bibidee/Airbag` until renamed) · **Video:** `docs/video/wicklift-walkthrough.mp4` (about 40 s, real-browser walkthrough of a local build) · script: `docs/video-script.md`
+**Live app:** https://the-wicklift.vercel.app · **Source:** https://github.com/Bibidee/Wicklift (MIT; formerly Airbag) · **Video:** `docs/video/wicklift-walkthrough.mp4` (about 40 s, real-browser walkthrough of a local build) · script: `docs/video-script.md`
 
 ## One-paragraph summary
 Wicklift gives a levered Phoenix SOL long more room before liquidation. It prices a prediction-market "SOL touches $X" contract whose strike sits just above your liquidation price; as SOL falls toward you the contract gains value, you sell it, convert the proceeds to USDC if necessary and deposit them as Phoenix margin. Four separate wallet signatures at most, never atomic, never guaranteed, noncustodial, no custom smart contract: it composes existing Jupiter Prediction, Jupiter Swap, Phoenix and Ember programs.

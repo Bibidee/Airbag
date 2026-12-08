@@ -7,7 +7,7 @@ Wicklift watches a levered SOL long on Phoenix (USDC margin). It finds a predict
 > **Not a guarantee.** The contract can pay less than your loss, or nothing. Prices can gap, books can be thin, and transactions can be late. Wicklift lowers risk; it does not remove it. Noncustodial. MIT licensed. Not independently audited.
 
 * **App:** https://the-wicklift.vercel.app (`/` overview · `/plan` planner · `/app` live position + Jupiter route · `/demo` simulated rescue · `/replay` historical evidence · `/status` integration probes)
-* **Source:** this repository (GitHub path `Bibidee/Airbag` until the repository is renamed; Wicklift was formerly named Airbag, visible in Git history)
+* **Source:** https://github.com/Bibidee/Wicklift (formerly named Airbag; the old name remains visible in Git history and redirects)
 * **Status in one line:** the whole flow is built, guarded and tested, but **no real-money mainnet round trip has been run yet**. The exact steps are in [`docs/mainnet-roundtrip.md`](docs/mainnet-roundtrip.md).
 
 ![Planner](docs/screenshots/plan-desktop.png)
