@@ -12,13 +12,22 @@ const ser = (q: any) => ({ ...q, yesBid: q.yesBid.map((l: any) => ({ p: l.priceM
  */
 export async function GET(req: Request) {
   if (!limit(ipOf(req), 30)) return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "retry-after": "20" } });
-  const u = new URL(req.url); const liq = Number(u.searchParams.get("liq")), mark = Number(u.searchParams.get("mark"));
-  const windowed = Number.isFinite(liq) && liq > 0 && Number.isFinite(mark) && mark > liq;
+  const u = new URL(req.url); const mark = Number(u.searchParams.get("mark"));
+  // ?liq= one liquidation price, or ?liqs=a,b,c: every liquidation price a strategy could reach (e.g. after extra margin). For each, and each expiry,
+  // the nearest eligible strike (>= liq*1.03, < mark*0.99) gets its order book, so contracts that only become eligible after margin is added are priced too.
+  const liqs = [...new Set((u.searchParams.get("liqs") ?? u.searchParams.get("liq") ?? "").split(",").map(Number).filter((x) => Number.isFinite(x) && x > 0).map((x) => Math.round(x * 100) / 100))].slice(0, 8);
+  const windowed = liqs.length > 0 && Number.isFinite(mark) && mark > 0;
   try {
     const [{ markets, ageMs, stale }, active] = await Promise.all([listSolDipMarkets(), tradingActive()]);
     const out: any[] = []; const now = Date.now();
+    const want = new Set<string>(); const MAX_BOOKS = 14;
+    if (windowed) for (const l of liqs) {
+      const byExp = new Map<number | null, any>();
+      for (const m of markets) { if (m.strikeUsd < l * 1.03 || m.strikeUsd >= mark * 0.99) continue; const cur = byExp.get(m.closeTime); if (!cur || m.strikeUsd < cur.strikeUsd) byExp.set(m.closeTime, m); }
+      for (const m of byExp.values()) if (want.size < MAX_BOOKS) want.add(m.marketId);
+    }
     for (const m of markets) {
-      const inWin = windowed && m.strikeUsd >= liq * 1.03 && m.strikeUsd < mark;
+      const inWin = want.has(m.marketId);
       if (!inWin) { out.push({ marketId: m.marketId, eventId: m.eventId, eventTitle: m.eventTitle, strikeUsd: m.strikeUsd, buyYes: m.buyYesMicro?.toString() ?? null, sellYes: m.sellYesMicro?.toString() ?? null, closeTime: m.closeTime, bookFetched: false }); continue; }
       try { const b = await getBook(m.marketId); out.push({ marketId: m.marketId, eventId: m.eventId, eventTitle: m.eventTitle, strikeUsd: m.strikeUsd, bookFetched: true, quote: ser(toStrikeQuote(m, b, now - b.ageMs)), ageMs: b.ageMs, stale: b.stale, closeTime: m.closeTime, resolutionSource: m.resolutionSource }); }
       catch (e) { out.push({ marketId: m.marketId, strikeUsd: m.strikeUsd, error: (e as Error).message }); }

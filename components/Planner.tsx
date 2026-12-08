@@ -38,12 +38,14 @@ export default function Planner() {
 
   const [jm, setJm] = useState<any>(null);
   const [err, setErr] = useState<string | null>(null);
-  const key = p ? `${p.liq.toFixed(1)}|${p.mark.toFixed(1)}` : "";
+  // every liquidation price a split of the budget could reach: books for contracts that only become eligible after margin is added
+  const liqList = useMemo(() => (p ? [0, 25, 50, 75, 100].map((pct) => liqPriceLong({ ...p.pos, collateral: p.pos.collateral + (p.budget * pct) / 100 })).filter((x) => x > 0) : []), [p]);
+  const key = p ? `${liqList.map((x) => x.toFixed(1)).join(",")}|${p.mark.toFixed(1)}` : "";
   useEffect(() => {
-    if (!p || p.liq <= 0 || p.mark <= p.liq) return;
+    if (!p || !liqList.length || p.mark <= Math.min(...liqList)) return;
     let on = true;
     const t = setTimeout(() => {
-      fetch(`/api/jupiter/markets?liq=${p.liq}&mark=${p.mark}`).then((r) => r.json()).then((j) => { if (!on) return; if (j.error) setErr(j.error); else { setJm(j); setErr(null); } }).catch((e) => on && setErr(String(e)));
+      fetch(`/api/jupiter/markets?liqs=${liqList.join(",")}&mark=${p.mark}`).then((r) => r.json()).then((j) => { if (!on) return; if (j.error) setErr(j.error); else { setJm(j); setErr(null); } }).catch((e) => on && setErr(String(e)));
     }, 600);
     return () => { on = false; clearTimeout(t); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -80,16 +82,16 @@ export default function Planner() {
           <Card title="Contracts by expiry" aside={<Tag kind="real">Real books · Polymarket via Jupiter</Tag>}>
             {plans.length === 0 ? <p className="text-sm text-ink-2">No open touch contract is eligible for this position (needs a strike at least 3% above liquidation and below the mark).</p> : (
               <div className="overflow-x-auto">
-                <table className="lp-table min-w-[720px]">
+                <table className="lp-table min-w-[900px]">
                   <caption className="sr-only">Eligible contracts by expiry</caption>
-                  <thead><tr><th>Expiry</th><th>Strike</th><th>Contracts</th><th>Cost (est. fee)</th><th>Avg price</th><th>Ask depth</th><th>Rescue proceeds*</th><th>Liq after rescue</th></tr></thead>
+                  <thead><tr><th>Expiry</th><th>Strike</th><th>Contracts</th><th>Cost (est. fee)</th><th>Avg price</th><th>Ask depth</th><th>Sale fee</th><th>Rescue proceeds* (net)</th><th>Sellable in today's book</th><th>Liq after rescue</th></tr></thead>
                   <tbody>{plans.map((x) => (
-                    <tr key={x.contract.marketId}><td>{date(x.contract.closesAtMs)} · {x.daysToExpiry.toFixed(0)}d</td><td>${x.contract.strikeUsd}</td><td>{x.contracts}</td><td>${x.costUsd.toFixed(2)} (${x.feeUsd.toFixed(2)})</td><td>{x.avgAllInPrice ? `${(x.avgAllInPrice * 100).toFixed(1)}¢` : "–"}</td><td>{x.depthContracts}</td><td>${x.proceedsConservativeUsd.toFixed(2)}</td><td>{usd(x.liqAfterRescue)}</td></tr>
+                    <tr key={x.contract.marketId}><td>{date(x.contract.closesAtMs)} · {x.daysToExpiry.toFixed(0)}d</td><td>${x.contract.strikeUsd}</td><td>{x.contracts}</td><td>${x.costUsd.toFixed(2)} (${x.feeUsd.toFixed(2)})</td><td>{x.avgAllInPrice ? `${(x.avgAllInPrice * 100).toFixed(1)}¢` : "–"}</td><td>{x.depthContracts}</td><td>${x.saleFeeUsd.toFixed(2)}</td><td>${x.proceedsConservativeUsd.toFixed(2)}</td><td>{x.bookExitContracts} of {x.contracts} (≈${x.bookExitUsd.toFixed(2)} net)</td><td>{usd(x.liqAfterRescue)}</td></tr>
                   ))}</tbody>
                 </table>
               </div>
             )}
-            <p className="mt-3 text-xs text-ink-3">* If sold at {Math.round(ASSUMED_SALE_PRICE * 100)}¢ per contract after a touch (an assumption, not a promise; Jupiter charges a fee on the sale too). Settlement is Binance SOL/USDT 1-minute lows, not Phoenix&apos;s mark. Minimum order $5. Fees are estimates; the real fee comes with the built order.</p>
+            <p className="mt-3 text-xs text-ink-3">* If sold at {Math.round(ASSUMED_SALE_PRICE * 100)}¢ per contract after a touch (an assumption, not a promise; the sale fee is already subtracted; the last column is what today's bids would pay if you sold right now, which is far below the post-touch assumption). Settlement is Binance SOL/USDT 1-minute lows, not Phoenix&apos;s mark. Minimum order $5. Fees are estimates; the real fee comes with the built order.</p>
           </Card>
 
           {gap && (

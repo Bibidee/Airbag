@@ -30,3 +30,30 @@ describe("planner", () => {
   });
   it("plan reports depth and a conservative sale", () => { const p = planContract(pos, mark, c("a", 58, 10, 0.3), 33, now); expect(p.proceedsConservativeUsd).toBeLessThan(p.proceedsAtParUsd); expect(p.bidDepthAtAssumedSale).toBe(200); });
 });
+
+import { walkSell, walkBuy as wb, planContract as pc, compareStrategies as cs, feeUsd as fu } from "../lib/planner";
+describe("sale fees and executable quantities", () => {
+  it("walkSell charges the fee and cannot sell more than the bids absorb", () => {
+    const r = walkSell([{ price: 0.5, qty: 10 }, { price: 0.4, qty: 10 }], 25);
+    expect(r.filled).toBe(20); expect(r.grossUsd).toBe(9); expect(r.netUsd).toBeLessThan(r.grossUsd);
+  });
+  it("walkBuy charges the fee per level, not at the first price only", () => {
+    const r = wb([{ price: 0.1, qty: 10 }, { price: 0.5, qty: 100 }], 20);
+    expect(r.feeUsd).toBeCloseTo(fu(0.1, 10) + fu(0.5, r.contracts - 10), 2);
+    expect(r.costUsd).toBeLessThanOrEqual(20);
+  });
+  it("planContract subtracts the sale fee from the assumed proceeds", () => {
+    const c = { marketId: "m", strikeUsd: 50, closesAtMs: 2e12, asks: [{ price: 0.4, qty: 1000 }], bids: [{ price: 0.35, qty: 20 }] };
+    const p = pc({ sizeSol: 16, entry: 60, collateral: 100 }, 60, c, 40, 0);
+    expect(p.saleFeeUsd).toBeGreaterThan(0); expect(p.proceedsConservativeUsd).toBeLessThan(p.contracts * 0.85);
+    expect(p.bookExitContracts).toBe(20); expect(p.bookExitContracts).toBeLessThan(p.contracts);
+  });
+  it("hybrid rows use contracts that are eligible only after the margin is added", () => {
+    const pos = { sizeSol: 16, entry: 60, collateral: 100 }; // liq ≈ 54.85: a $50 strike is NOT eligible without margin
+    const c = { marketId: "m50", strikeUsd: 50, closesAtMs: 2e12, asks: [{ price: 0.4, qty: 1000 }], bids: [{ price: 0.35, qty: 20 }] };
+    const rows = cs(pos, 60, [c], 200, 0);
+    const hybrid = rows.find((r) => r.key === "m75")!;
+    expect(hybrid.strikeUsd).toBe(50); expect(hybrid.contracts).toBeGreaterThan(0);
+    expect(rows.find((r) => r.key === "m0")!.strikeUsd).toBeNull();
+  });
+});

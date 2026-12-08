@@ -24,7 +24,7 @@ export default function Home() {
       <section className="grid items-center gap-12 pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-16">
         <div className="space-y-8">
           <p className="glass inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold"><span className="h-2 w-2 rounded-full bg-signal-ink" />Liquidation protection · one Phoenix SOL long</p>
-          <h1 className="h-xl text-[3.3rem] sm:text-[5.6rem]">Lift your liquidation price <em>before</em> the wick.</h1>
+          <h1 className="h-xl text-[3.3rem] sm:text-[5.6rem]">More room <em>before</em> liquidation.</h1>
           <p className="max-w-lg text-lg leading-relaxed mute sm:text-xl">Wicklift prices a Kalshi touch contract below your liquidation price, watches your position, and lets you rescue it in one tap. You sign every step.</p>
           <div className="flex flex-wrap gap-3"><Link href="/demo" className={btnP}>Try the demo <span aria-hidden="true">→</span></Link><Link href="/app" className={btnS}>Check a real position (read-only)</Link></div>
           <ol className="max-w-lg space-y-1 text-sm mute"><li><b className="text-ink">1.</b> Try the demo: a pretend rescue, no wallet.</li><li><b className="text-ink">2.</b> Check a real position: paste any Phoenix address.</li><li><b className="text-ink">3.</b> See the replay: did it help on real 2026 prices?</li></ol>

@@ -15,19 +15,28 @@ export interface PlanContract { marketId: string; strikeUsd: number; closesAtMs:
 
 export const feeUsd = (price: number, n: number) => Math.ceil(n * FEE_RATE * price * (1 - price) * 100 - 1e-9) / 100;
 
-/** Buy as many contracts as `budgetUsd` pays for, walking the asks and charging the estimated fee. */
+/** Buy as many contracts as `budgetUsd` pays for, walking the asks; the fee is charged per level (rounded up to the cent, as Jupiter documents). */
 export function walkBuy(asks: Level[], budgetUsd: number) {
   const sorted = [...asks].filter((l) => l.price > 0 && l.price < 1 && l.qty > 0).sort((a, b) => a.price - b.price);
-  let n = 0, cost = 0, depth = 0;
+  let n = 0, cost = 0, fee = 0, depth = 0;
   for (const l of sorted) depth += l.qty;
+  const levelCost = (l: Level, t: number) => t * l.price + feeUsd(l.price, t);
   for (const l of sorted) {
-    const unit = l.price + feeUsd(l.price, 1000) / 1000; // per-contract all-in at this level
-    const take = Math.min(l.qty, Math.floor((budgetUsd - cost) / unit));
-    if (take <= 0) break; n += take; cost += take * unit;
+    const remaining = budgetUsd - cost; if (remaining <= 0) break;
+    let take = Math.min(l.qty, Math.floor(remaining / l.price));
+    while (take > 0 && levelCost(l, take) > remaining + 1e-9) take--;
+    if (take <= 0) break;
+    n += take; cost += levelCost(l, take); fee += feeUsd(l.price, take);
     if (take < l.qty) break;
   }
-  const fee = sorted.length ? feeUsd(sorted[0].price, n) : 0;
-  return { contracts: n, costUsd: Math.round(cost * 100) / 100, feeUsd: fee, avgAllInPrice: n ? cost / n : null, depthContracts: depth, completeAtBudget: n > 0 };
+  return { contracts: n, costUsd: Math.round(cost * 100) / 100, feeUsd: Math.round(fee * 100) / 100, avgAllInPrice: n ? cost / n : null, depthContracts: depth, completeAtBudget: n > 0 };
+}
+/** Selling `n` contracts into the CURRENT bids: contracts that fill, gross proceeds, and the sale fee (charged on sells too). */
+export function walkSell(bids: Level[], n: number) {
+  const sorted = [...bids].filter((l) => l.price > 0 && l.price < 1 && l.qty > 0).sort((a, b) => b.price - a.price);
+  let left = n, gross = 0, fee = 0, filled = 0;
+  for (const l of sorted) { if (left <= 0) break; const t = Math.min(left, l.qty); gross += t * l.price; fee += feeUsd(l.price, t); filled += t; left -= t; }
+  return { filled, grossUsd: Math.round(gross * 100) / 100, feeUsd: Math.round(fee * 100) / 100, netUsd: Math.round((gross - fee) * 100) / 100 };
 }
 export const bidDepthAtOrAbove = (bids: Level[], floor: number) => bids.filter((l) => l.price >= floor).reduce((s, l) => s + l.qty, 0);
 
@@ -37,13 +46,15 @@ export const isEligible = (strike: number, liq: number, mark: number) => strike 
 
 export interface ContractPlan {
   contract: PlanContract; eligible: boolean; contracts: number; costUsd: number; feeUsd: number; avgAllInPrice: number | null; depthContracts: number;
-  bidDepthAtAssumedSale: number; proceedsConservativeUsd: number; proceedsAtParUsd: number; liqAfterRescue: number; daysToExpiry: number;
+  bidDepthAtAssumedSale: number; saleFeeUsd: number; proceedsConservativeUsd: number; proceedsAtParUsd: number; bookExitUsd: number; bookExitContracts: number; liqAfterRescue: number; daysToExpiry: number;
 }
 export function planContract(pos: Perp, mark: number, c: PlanContract, budgetUsd: number, now: number): ContractPlan {
   const liq = liqPriceLong(pos), w = walkBuy(c.asks, budgetUsd);
-  const conservative = w.contracts * ASSUMED_SALE_PRICE, par = w.contracts;
-  return { contract: c, eligible: isEligible(c.strikeUsd, liq, mark), ...w, avgAllInPrice: w.avgAllInPrice, bidDepthAtAssumedSale: bidDepthAtOrAbove(c.bids, ASSUMED_SALE_PRICE),
-    proceedsConservativeUsd: Math.round(conservative * 100) / 100, proceedsAtParUsd: par,
+  // Scenario sale after a touch: price assumed, but the quantity cannot exceed what the book can absorb today at all, and the sale fee is charged.
+  const saleFee = feeUsd(ASSUMED_SALE_PRICE, w.contracts), conservative = Math.max(0, w.contracts * ASSUMED_SALE_PRICE - saleFee), par = w.contracts;
+  const exit = walkSell(c.bids, w.contracts);
+  return { contract: c, eligible: isEligible(c.strikeUsd, liq, mark), ...w, avgAllInPrice: w.avgAllInPrice, bidDepthAtAssumedSale: bidDepthAtOrAbove(c.bids, ASSUMED_SALE_PRICE), saleFeeUsd: saleFee,
+    proceedsConservativeUsd: Math.round(conservative * 100) / 100, proceedsAtParUsd: par, bookExitUsd: exit.netUsd, bookExitContracts: exit.filled,
     liqAfterRescue: liqPriceLong({ ...pos, collateral: pos.collateral + conservative }), daysToExpiry: Math.max(0, (c.closesAtMs - now) / 86_400_000) };
 }
 

@@ -2,19 +2,22 @@ import { NextResponse } from "next/server";
 import { buildSwap, quoteJupusdToUsdc, SwapError } from "@/lib/jupiter-swap";
 import { guardJupiterSwap } from "@/lib/jupiter-guard";
 import { ipOf, isPubkey, limit } from "@/lib/server";
+import { orderProceeds } from "@/lib/proceeds-server";
 export const dynamic = "force-dynamic";
 
 const CAP = BigInt(process.env.JUPITER_ORDER_CAP_USDC_MICRO ?? "100000000");
 const bad = (m: string, s = 400, extra: object = {}) => NextResponse.json({ error: m, ...extra }, { status: s });
 
-/** Builds an UNSIGNED JupUSD→USDC swap for the user to sign. body: { owner, jupusdMicro }. Nothing is signed or sent here. */
+/** Builds an UNSIGNED JupUSD→USDC swap for the user to sign. body: { owner, jupusdMicro, orderPubkey }. The amount may not exceed the JupUSD that confirmed transactions on that sale order delivered. Nothing is signed or sent here. */
 export async function POST(req: Request) {
   if (!limit(ipOf(req), 10)) return bad("rate_limited", 429);
   let b: any; try { b = await req.json(); } catch { return bad("bad_request"); }
-  if (!isPubkey(b?.owner) || !/^\d{1,12}$/.test(String(b?.jupusdMicro))) return bad("bad_request");
+  if (!isPubkey(b?.owner) || !isPubkey(b?.orderPubkey) || !/^\d{1,12}$/.test(String(b?.jupusdMicro))) return bad("bad_request");
   const amt = BigInt(b.jupusdMicro);
   if (amt <= 0n || amt > CAP) return bad("above_cap", 422, { detail: "Amount is zero or above the per-order cap." });
   try {
+    const attributable = BigInt((await orderProceeds(b.owner, b.orderPubkey)).jupusdMicro);
+    if (amt > attributable) return bad("not_sale_proceeds", 422, { detail: "Only JupUSD delivered by your confirmed sale can be converted here." });
     const q = await quoteJupusdToUsdc(amt);
     const tx = await buildSwap(q, b.owner);
     await guardJupiterSwap(tx, b.owner, amt, BigInt(q.otherAmountThreshold));

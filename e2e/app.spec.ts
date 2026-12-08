@@ -6,7 +6,7 @@ const noOverflow = async (page: any) => expect(await page.evaluate(() => documen
 
 test("home explains the product, links work, no horizontal overflow", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Lift your liquidation price before the wick");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("More room before liquidation");
   await expect(page.getByText("not a guarantee").first()).toBeVisible();
   await noOverflow(page);
   await page.getByRole("link", { name: "Try the demo", exact: true }).click();
