@@ -6,7 +6,7 @@ Branch: `claude/airbag-solana-perps-99xvks`. Deadline: Tue 8 Dec 2026, 4:00pm ET
 * Core libs (money, liq, wicklift, phoenix, dflow, upstream limiter, kalshi, rescue reducer): 129+ tests.
 * Replay engine, data fetch, `npm run replay`, byte-identical reproducibility test, `public/replay.json`.
 * API routes: rpc (allow-list proxy), status, markets, price, phoenix/trader, dflow/order, dflow/order-status.
-* UI: Protect (live read-only + wallet connect), Demo (resettable, 5 scenarios), Wick Replay, Evidence/status. Mobile + desktop e2e (16 passing).
+* UI: Live (position + Jupiter route with wallet connect; pasted addresses read-only), Planner, Demo (resettable, 5 scenarios), Wick Replay, Evidence/status. Mobile + desktop e2e (16 passing).
 * CI workflow, docs set.
 
 ## Corrective pass (2026-12-08)

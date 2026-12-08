@@ -54,7 +54,7 @@ export default function LiveApp() {
 
   return (
     <div className="space-y-5">
-      <div role="note" className="rounded-2xl border border-line bg-paper-2 p-4 text-sm text-ink-2"><b className="text-ink">Live mode is read-only for now.</b> It shows your real Phoenix position, your real liquidation price and real market prices (estimates). Buying protection is not available yet. Want to see how a rescue works? <a href="/demo" className="font-semibold underline underline-offset-4">Try the pretend demo</a>.</div>
+      <div role="note" className="rounded-2xl border border-line bg-paper-2 p-4 text-sm text-ink-2"><b className="text-ink">Live mode reads your real Phoenix position and liquidation price.</b> With a wallet connected, the Jupiter route below lets you buy, sell and deposit with your own signatures; that route has not yet been run with real funds, and a pasted address can only be read, never signed for. Want to see how a rescue works without funds? <a href="/demo" className="font-semibold underline underline-offset-4">Try the pretend demo</a>.</div>
       {acct ? (
         <div className="themed flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card p-4">
           <div className="min-w-0"><div className="flex items-center gap-2"><Tag kind="live">Live · mainnet</Tag><span className="text-xs text-ink-3">{acct.label}{acct.readOnly ? " · no signing possible" : ""}</span></div><div className="num mt-1 truncate text-sm">{acct.address}</div></div>

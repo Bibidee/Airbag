@@ -14,6 +14,7 @@ Kalshi’s touch contracts (series `KXSOLMINMON`) become *more* valuable as SOL 
 |---|---|
 | Phoenix account parsing, liquidation price, V1 eligibility, deposit construction + local verification | **Real** (Rise SDK, mainnet snapshot fixtures) |
 | Kalshi order books + strike matching + sizing + same-budget alternatives | **Real data**, read-only |
+| Jupiter route: Polymarket Solana dip books, order build, guarded signing, order-bound proceeds, JupUSD→USDC swap, Phoenix deposit | **Built and tested with fixtures and real builds; not run with real funds** (`docs/mainnet-roundtrip.md`) |
 | Wick Replay on 2026 Coinbase + Kalshi 1-minute data | **Real inputs**, reproducible (`npm run replay`); expiry arm model-priced, latency assumed |
 | DFlow quote route | Probed live |
 | DFlow outcome-token buy/sell | **Disabled**: Kalshi reportedly restricted DFlow API access (Solflare notice, July 2026) and the metadata host is unreachable; adapter and transaction guard tested against fixtures only; see `docs/dflow-situation.md`; no fills ever simulated in live mode |
@@ -31,7 +32,7 @@ Kalshi’s touch contracts (series `KXSOLMINMON`) become *more* valuable as SOL 
 
 See `/replay` and `docs/methodology.md`.
 
-**Jupiter hedge route (8 Dec 2026).** DFlow/Kalshi buying is unavailable, so Wicklift also has a Jupiter Prediction route for Solana dip markets (a different contract, Binance-resolved; the replay does not cover it). It is built and verified against real data without signing, but has not been run with real funds. See `docs/dflow-situation.md` and `docs/limitations.md`.
+**Jupiter hedge route (8 Dec 2026).** DFlow/Kalshi buying is unavailable, so Wicklift also has a Jupiter Prediction route for Solana dip markets (a different contract, Binance-resolved; the replay does not cover it). It is built end to end (buy, fill tracking, sale, proceeds read from the sale order's own confirmed transactions, JupUSD→USDC swap only for that sale's JupUSD, Phoenix deposit, collateral credit check) and verified against real data and mock-wallet browser tests, but has not been run with real funds. See `docs/dflow-situation.md` and `docs/limitations.md`.
 
 ## Run
 ```bash

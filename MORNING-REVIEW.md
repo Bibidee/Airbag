@@ -1,6 +1,6 @@
 # MORNING-REVIEW
 
-**Overall: a complete, deployed, honest product with ONE major blocked capability: live DFlow outcome-token buy/sell (Kalshi reportedly restricted DFlow API access; see docs/dflow-situation.md. A Polymarket-sourced Solana price market exists on Jupiter but is a different instrument and was NOT integrated). Everything else feasible is done and tested. No real-money transaction was made. The hackathon entry has NOT been submitted.**
+**Overall: a complete, deployed, honest product with ONE major blocked capability: live DFlow outcome-token buy/sell (Kalshi reportedly restricted DFlow API access; see docs/dflow-situation.md. A Polymarket-sourced Solana dip market sold through Jupiter is integrated as a second, different instrument: the full wallet-signed workflow is built and browser-tested with a mock wallet, but has NOT been run with real funds; see docs/mainnet-roundtrip.md). Everything else feasible is done and tested. No real-money transaction was made. The hackathon entry has NOT been submitted.**
 
 * **Public app:** https://the-wicklift.vercel.app (Vercel project `wicklift`, production, deployment protection off). Verified via Vercel's fetch tool: `/`, `/demo`, `/api/status`, `/api/phoenix/trader`.
 * **Repo:** https://github.com/Bibidee/Airbag · branch `claude/airbag-solana-perps-99xvks` · final commit: see `git log -1` / PROGRESS.md.
@@ -27,7 +27,7 @@
 | Wick Replay (4 arms, same $33, misses reported) | PASS | `/replay`; `npm run replay` byte-identical (tested; CI diff check) |
 | Demo mode (resettable, separate from live) | PASS | `/demo`, e2e |
 | Mobile + desktop UI inspected with screenshots | PASS | `docs/screenshots/` |
-| Wallet connect (Wallet Standard) + read-only address | PARTIAL | modal tested (e2e live flow, mobile screenshot); extension signing not testable here |
+| Wallet connect (Wallet Standard) + read-only address | PARTIAL | modal and a MOCK wallet drive buy/sell/convert/deposit in browser tests (fixtures, not mainnet); a real extension signing has not been exercised |
 | Redesign: light/dark, landing, /app, calculator, markets strip, share card, browser alerts | PASS | screenshots checked (light/dark/mobile); no horizontal overflow at 390px on 5 pages; `/api/card` 200/400 verified locally |
 | Email alert list (Turnstile) | BLOCKED on your keys | code + 6 unit tests; hidden/503 until configured; never exercised against real Cloudflare |
 | Email / social login | NOT BUILT | needs an auth provider (e.g. Privy) and your app ID |

@@ -3,20 +3,20 @@
 **Deadline:** Tue 8 Dec 2026, 4:00 pm ET = 10:00 pm Lagos (confirmed on the official hackathon page). Check the form's exact fields.
 
 **Name:** Wicklift · **Tagline:** Liquidation protection for Solana perps, paid for by a prediction market.
-**Live app:** https://the-wicklift.vercel.app (light/dark; `/app` live read-only view, `/demo` sandbox, `/replay`) · **Repo:** https://github.com/Bibidee/Airbag (MIT) · **Video:** `docs/video/wicklift-walkthrough.mp4` (43 s real-browser walkthrough, low frame rate) · script in `docs/video-script.md`
+**Live app:** https://the-wicklift.vercel.app (light/dark; `/app` live position + Jupiter route, `/plan` planner, `/demo` sandbox, `/replay`) · **Repo:** https://github.com/Bibidee/Airbag (MIT) · **Video:** `docs/video/wicklift-walkthrough.mp4` (43 s real-browser walkthrough, low frame rate) · script in `docs/video-script.md`
 
 **Short:** Wicklift turns a Kalshi “how low will SOL get” contract into Phoenix margin: when SOL nears your liquidation price the contract is worth more, so you sell it and deposit the USDC. Two signatures, never atomic, never guaranteed.
 
 ## Status at a glance (honest)
 | Works today (real) | Not live today |
 |---|---|
-| Reads any Phoenix SOL long and shows the authoritative liquidation price (Phoenix mark price, subaccount selection) | **A verified live buy through DFlow/Kalshi.** Kalshi restricted API access to DFlow (Solflare notice, July 2026) and the DFlow prediction-markets metadata host does not resolve, including from Vercel's Frankfurt region (tested). Jupiter's guide also says Kalshi markets are legacy with new buys rejected (`kalshi_buys_disabled`). See `docs/dflow-situation.md` |
+| Reads any Phoenix SOL long and shows the authoritative liquidation price (Phoenix mark price, subaccount selection) | **A verified mainnet round trip.** The Jupiter route (buy → confirmed fill → sale → JupUSD→USDC swap if needed → Phoenix deposit → verified credit) is built, guard-checked against real transaction builds and covered by mock-wallet browser tests, but has NOT been run with real funds. Steps and funds needed: `docs/mainnet-roundtrip.md`.<br>**A live buy through DFlow/Kalshi.** Kalshi restricted API access to DFlow (Solflare notice, July 2026) and the DFlow prediction-markets metadata host does not resolve, including from Vercel's Frankfurt region (tested). Jupiter's guide also says Kalshi markets are legacy with new buys rejected (`kalshi_buys_disabled`). See `docs/dflow-situation.md` |
 | Real Kalshi order books, shown as indicative estimates (not executable quotes) | No real-money rescue has occurred. Nothing here has been bought, sold or deposited with real funds |
 | Wick Replay on real 2026 Coinbase + Kalshi data, corrected method, stress tests, limits (`/replay`) | |
 | Fail-closed transaction guard and server-side order validation | |
 | Demo mode: the full buy, alert, sell, deposit flow with simulated numbers, clearly labelled | |
 
-The live page is therefore a read-only risk monitor and protection pricer; the Demo shows the complete rescue flow with pretend numbers.
+The live page therefore reads your position and prices protection, and a connected wallet can drive the Jupiter route (a Polymarket-sourced Solana dip market resolving on Binance 1-minute lows, a different instrument from the Kalshi contract the replay studied). Pasted addresses are read-only. The Demo shows the whole rescue flow with pretend numbers. Genuine Phoenix/Ember program execution with TEST funds (LiteSVM, not mainnet) is in `docs/evidence/litesvm-run.json`.
 
 **Problem.** Getting liquidated is the loss leveraged traders feel most; extra margin ties up capital whether or not it is needed.
 **Product.** Reads one Phoenix SOL long (USDC collateral), computes the liquidation price, matches a Kalshi strike ≥3% above it, quotes premium/fees/executable bid/new liquidation price, and shows the same-budget “just add margin” and “reduce position” alternatives. A watcher alerts at bid ≥ 0.85 or mark within 2% of the strike; one tap starts a requote → sale → confirmed USDC → Phoenix deposit → verified credit flow with a timestamped timeline.
