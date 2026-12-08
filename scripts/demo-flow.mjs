@@ -1,0 +1,16 @@
+import { chromium } from "playwright";
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ["--no-sandbox"] });
+const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+const errs=[]; p.on("pageerror", e => errs.push(String(e)));
+await p.goto("http://localhost:3100/demo", { waitUntil: "domcontentloaded" }); await p.waitForTimeout(1200);
+await p.screenshot({ path: "docs/screenshots/demo-1-quote.png", fullPage: true });
+await p.getByRole("button", { name: /Buy .* contracts/ }).click();
+for (let i=0;i<4;i++) await p.getByRole("button", { name: /SOL -?\d+%|SOL −/ }).first().click().catch(()=>{});
+await p.getByRole("button", { name: "SOL -5%" }).click(); await p.getByRole("button", { name: "SOL -5%" }).click();
+await p.waitForTimeout(500);
+await p.getByRole("button", { name: "Deploy Airbag" }).click();
+await p.getByRole("button", { name: /Sign sale/ }).click({ timeout: 5000 });
+await p.getByRole("button", { name: /Sign deposit/ }).click({ timeout: 12000 });
+await p.getByText("Margin credited ✓").waitFor({ timeout: 12000 });
+await p.screenshot({ path: "docs/screenshots/demo-2-rescued.png", fullPage: true });
+console.log("errors", errs); await b.close();

@@ -11,6 +11,7 @@ export type Step =
   | "sale_failed" | "sale_partial" | "deposit_failed" | "uncertain_sale" | "uncertain_deposit" | "liquidated" | "cancelled";
 
 export type Ev =
+  | { type: "AUTHORIZE"; at: number; cap: bigint }
   | { type: "ALERT"; reason: "bid" | "proximity"; at: number }
   | { type: "USER_TAP"; at: number }
   | { type: "QUOTE_READY"; at: number; expectedUsdc: bigint; quoteAgeMs: number }
@@ -44,6 +45,7 @@ export const newRescue = (collateralBefore: bigint, userCap: bigint): Rescue => 
   saleSig: null, saleLastValid: null, depSig: null, depLastValid: null, times: {}, canResubmitSale: false, canResubmitDeposit: false,
 });
 
+const usd = (m: bigint) => `$${(Number(m) / 1e6).toFixed(2)}`;
 const TERMINAL: Step[] = ["rescued", "liquidated", "cancelled"];
 export const isDone = (s: Step) => TERMINAL.includes(s);
 /** Steps from which the user could try the sale again (never from an uncertain submission without chain proof). */
@@ -52,6 +54,11 @@ export function reduce(s: Rescue, e: Ev): Rescue {
   const to = (step: Step, note: string, patch: Partial<Rescue> = {}): Rescue => ({ ...s, ...patch, step, log: [...s.log, { at: e.at, step, note }] });
   if (e.type === "POSITION_GONE") return to("liquidated", "Position no longer exists on Phoenix (liquidated or closed) before margin was credited.", { times: { ...s.times, liquidated: e.at } });
   if (e.type === "CANCEL") return to("cancelled", "Cancelled by user before any irreversible step.");
+  if (e.type === "AUTHORIZE") {
+    // The user's maximum deposit can only be set before any money moves.
+    if (s.step !== "idle" && s.step !== "alerted") return s;
+    return { ...s, userCap: e.cap };
+  }
   switch (s.step) {
     case "idle":
       if (e.type === "ALERT") return to("alerted", `Alert (${e.reason}).`, { times: { ...s.times, detected: e.at } });
@@ -60,7 +67,7 @@ export function reduce(s: Rescue, e: Ev): Rescue {
       if (e.type === "USER_TAP") return to("requoting", "User tapped Deploy; requoting from fresh data.", { times: { ...s.times, userTap: e.at } });
       break;
     case "requoting":
-      if (e.type === "QUOTE_READY") return to("awaiting_sale_signature", `Fresh sale quote (age ${e.quoteAgeMs} ms), expecting ~${e.expectedUsdc} micro-USDC.`);
+      if (e.type === "QUOTE_READY") return to("awaiting_sale_signature", `Fresh sale quote (age ${e.quoteAgeMs} ms), expecting about ${usd(e.expectedUsdc)} USDC.`);
       if (e.type === "QUOTE_STALE") return to("requoting", "Quote too old; requesting a fresh one. Nothing is signed on stale data.");
       break;
     case "awaiting_sale_signature":
@@ -84,7 +91,7 @@ export function reduce(s: Rescue, e: Ev): Rescue {
       if (e.type === "USDC_BALANCE" && e.received > 0n) return usdcConfirmed(s, e, to);
       break;
     case "usdc_confirmed":
-      if (e.type === "DEPOSIT_VERIFIED") return to("awaiting_deposit_signature", `Deposit of ${s.depositAmount} micro-USDC built and independently verified.`);
+      if (e.type === "DEPOSIT_VERIFIED") return to("awaiting_deposit_signature", `Deposit of ${usd(s.depositAmount)} built and independently verified.`);
       if (e.type === "DEPOSIT_VERIFICATION_FAILED") return to("deposit_failed", `Deposit transaction failed verification and was NOT shown for signature: ${e.reason}`, { canResubmitDeposit: true });
       break;
     case "awaiting_deposit_signature":
@@ -94,7 +101,7 @@ export function reduce(s: Rescue, e: Ev): Rescue {
     case "deposit_submitted":
       if (e.type === "COLLATERAL") {
         if (!e.positionExists) return to("liquidated", "Deposit landed after the position was already gone.", { times: { ...s.times, liquidated: e.at } });
-        if (e.collateral - s.collateralBefore >= s.depositAmount) return to("rescued", `Phoenix credited ${e.collateral - s.collateralBefore} micro-USDC; position still open.`, { collateralAfter: e.collateral, times: { ...s.times, credited: e.at } });
+        if (e.collateral - s.collateralBefore >= s.depositAmount) return to("rescued", `Phoenix credited ${usd(e.collateral - s.collateralBefore)}; position still open.`, { collateralAfter: e.collateral, times: { ...s.times, credited: e.at } });
         return s; // not yet credited: keep waiting, do not guess
       }
       if (e.type === "DEPOSIT_TX_ERROR") return e.definitive ? to("deposit_failed", "Deposit transaction failed on chain. Your USDC remains in your wallet.", { canResubmitDeposit: true }) : to("uncertain_deposit", "Deposit status uncertain. Check on-chain before any retry; a blind retry could deposit twice.");
@@ -116,7 +123,7 @@ export function reduce(s: Rescue, e: Ev): Rescue {
 
 function usdcConfirmed(s: Rescue, e: Extract<Ev, { type: "USDC_BALANCE" }>, to: (st: Step, n: string, p?: Partial<Rescue>) => Rescue): Rescue {
   const amount = e.received < s.userCap ? e.received : s.userCap; // never deposit more than received or authorized
-  return to("usdc_confirmed", `USDC confirmed in wallet: ${e.received} micro-USDC. Deposit limited to ${amount}.`, { usdcReceived: e.received, depositAmount: amount, times: { ...s.times, usdcAvailable: e.at } });
+  return to("usdc_confirmed", `USDC confirmed in wallet: ${usd(e.received)}. Deposit limited to ${usd(amount)}.`, { usdcReceived: e.received, depositAmount: amount, times: { ...s.times, usdcAvailable: e.at } });
 }
 
 /** Seconds between two recorded moments, or null when either is missing. */

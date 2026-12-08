@@ -87,3 +87,15 @@ describe("uncertain confirmation and liquidation", () => {
     let s = run(base(), [{ type: "ALERT", reason: "proximity", at: 1 }, { type: "USER_TAP", at: 2 }, { type: "QUOTE_STALE", at: 3 }]); expect(s.step).toBe("requoting"); expect(s.saleSig).toBeNull();
   });
 });
+
+describe("authorization cap", () => {
+  it("AUTHORIZE sets the deposit cap only before money moves", () => {
+    let s = reduce(newRescue(100_000_000n, 0n), { type: "AUTHORIZE", at: 1, cap: 50_000_000n });
+    expect(s.userCap).toBe(50_000_000n);
+    s = reduce(s, { type: "ALERT", reason: "bid", at: 2 });
+    s = reduce(s, { type: "USER_TAP", at: 3 });
+    const before = s.userCap;
+    s = reduce(s, { type: "AUTHORIZE", at: 4, cap: 999_000_000n });
+    expect(s.userCap).toBe(before);
+  });
+});
