@@ -65,18 +65,31 @@ function Demo({ onReset }: { onReset: () => void }) {
     return () => { dead = true; };
   }, [r.depSig]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const move = (pct: number) => setMark((m) => Math.max(40, +(m * (1 + pct / 100)).toFixed(2)));
+  const [flash, setFlash] = useState<string | null>(null);
+  const move = (pct: number) => { const nm = Math.max(40, +(mark * (1 + pct / 100)).toFixed(2)); setMark(nm); setFlash(`SOL ${pct > 0 ? "+" : ""}${pct}% → ${usd(nm)}`); };
+  useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(null), 1600); return () => clearTimeout(t); }, [flash]);
   const act = (e: Parameters<typeof dispatch>[0]) => dispatch(e);
   const step: Step = r.step;
   const lev = leverageAt(perp) ;
+  const guide = !bought ? 1 : step === "rescued" ? 5 : step === "idle" ? 2 : step === "alerted" ? 3 : 4;
 
   return (
     <div className="space-y-5">
       <div className="rounded-2xl border-2 border-dashed border-model bg-model-bg p-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><Tag kind="demo">Demo mode</Tag><span className="text-sm font-semibold text-model">Simulated. No wallet, no funds, no real market.</span></div>
-          <button onClick={onReset} className="rounded-full border border-model px-3 py-1 text-sm text-model">Reset demo</button></div>
+          <button onClick={onReset} className="btn rounded-full bg-model px-4 py-2 text-sm font-semibold text-paper shadow-md hover:shadow-lg">↺ Reset demo</button></div>
         <p className="mt-2 text-xs text-model">Prices, books and fills below are scripted for judging the flow. Real quotes live on the Protect page; real historical evidence lives in Wick Replay. Demo and live never share state.</p>
       </div>
+
+      <section aria-labelledby="how" className="rounded-2xl border border-line bg-card p-4">
+        <h2 id="how" className="disp text-xl">What is this demo?</h2>
+        <p className="mt-1 text-sm text-ink-2">You hold a leveraged SOL long. If SOL falls to your <b className="text-danger">liquidation price</b>, the position is closed. Airbag buys a cheap “SOL will touch $X” contract in advance. If SOL falls toward it, the contract becomes valuable: you sell it and the cash goes into your margin, which pushes your liquidation price lower. It is all pretend here: no wallet, no money.</p>
+        <ol className="mt-3 grid gap-2 text-sm sm:grid-cols-4">
+          {["Buy the protection", "Drop SOL's price with the red buttons", "Tap “Deploy Airbag” when the alert shows", "Sign twice: sale, then deposit"].map((t, i) => (
+            <li key={t} className={`flex items-start gap-2 rounded-xl border p-3 ${guide === i + 1 ? "border-signal bg-signal/20 font-semibold" : guide > i + 1 ? "border-line bg-paper-2 text-ink-3" : "border-line"}`}><span className="num grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ink text-xs text-paper">{guide > i + 1 ? "✓" : i + 1}</span>{t}</li>))}
+        </ol>
+        {guide === 5 && <p className="mt-3 rounded-xl bg-safe-bg p-3 text-sm font-semibold text-safe">Finished. Your liquidation price moved lower. Press “Reset demo” to try a different scenario.</p>}
+      </section>
 
       <div className="grid gap-5 md:grid-cols-2">
         <div className="space-y-5">
@@ -85,8 +98,9 @@ function Demo({ onReset }: { onReset: () => void }) {
             <Gauge liq={liq} mark={mark} strike={strikeUsd} />
             <dl className="mt-1"><Row k="SOL mark" v={usd(mark)} strong /><Row k="Contract bid (modelled)" v={`$${bid.toFixed(2)}`} hint={`Alerts at ≥ ${ALERT_BID.toFixed(2)} or mark within ${ALERT_PROXIMITY * 100}% of strike.`} /></dl>
             <div className="mt-3 flex flex-wrap gap-2 text-sm">
-              {[-1, -3, -5].map((p) => <button key={p} onClick={() => move(p)} disabled={isDone(step)} className="num rounded-full border border-line bg-paper px-3 py-1.5 disabled:opacity-40">SOL {p}%</button>)}
-              <button onClick={() => move(2)} disabled={isDone(step)} className="num rounded-full border border-line bg-paper px-3 py-1.5 disabled:opacity-40">+2%</button>
+              {[-1, -3, -5].map((p) => <button key={p} onClick={() => move(p)} disabled={isDone(step)} className="btn num rounded-full border-2 border-danger bg-danger-bg px-4 py-2 font-semibold text-danger shadow-sm hover:shadow-md disabled:opacity-40">SOL {p}%</button>)}
+              <button onClick={() => move(2)} disabled={isDone(step)} className="btn num rounded-full border-2 border-safe bg-safe-bg px-4 py-2 font-semibold text-safe shadow-sm hover:shadow-md disabled:opacity-40">SOL +2%</button>
+              {flash && <span role="status" className="fade-in basis-full rounded-lg bg-ink px-3 py-1.5 text-xs text-paper">{flash}</span>}
             </div>
             <label className="mt-4 block text-xs text-ink-3">Scenario for the next rescue
               <select value={scenario} onChange={(e) => setScenario(e.target.value as Scenario)} disabled={step !== "idle" && step !== "alerted"} className="mt-1 w-full rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink">
@@ -102,7 +116,7 @@ function Demo({ onReset }: { onReset: () => void }) {
           {!bought && size?.ok && (
             <Card title="Step 1 · Buy protection">
               <p className="text-sm text-ink-2">In live mode this is a DFlow order you sign with your own wallet, tracked until it fills. Here it is simulated.</p>
-              <button onClick={() => { setBought(true); dispatch({ type: "AUTHORIZE", at: Date.now(), cap: size.netProceeds }); }} className="mt-3 w-full rounded-xl bg-ink px-4 py-3 font-semibold text-paper">Buy {size.contracts.toString()} contracts for {fm(size.premium)} (demo)</button>
+              <button onClick={() => { setBought(true); dispatch({ type: "AUTHORIZE", at: Date.now(), cap: size.netProceeds }); }} className="btn btn-primary mt-3 w-full rounded-xl bg-signal px-4 py-3.5 text-lg font-bold text-on-signal shadow-md">Buy {size.contracts.toString()} contracts for {fm(size.premium)} (demo)</button>
             </Card>)}
           {bought && <Rescue step={step} r={r} act={act} sig={sig} scenario={scenario} expected={expected} liq={liq} />}
         </div>
@@ -136,12 +150,12 @@ function Rescue({ step, r, act, sig, scenario, expected, liq }: any) {
         <div className={`font-semibold ${good ? "inflate" : ""}`}>{head}</div><div className="text-sm">{body}</div>
       </div>
       <div className="mt-3 space-y-2">
-        {step === "alerted" && <button className="w-full rounded-xl bg-signal px-4 py-3.5 text-lg font-bold text-on-signal" onClick={() => act({ type: "USER_TAP", at: Date.now() })}>Deploy Airbag</button>}
-        {step === "awaiting_sale_signature" && <div className="grid grid-cols-2 gap-2"><button className="rounded-xl border border-line px-3 py-3" onClick={() => act({ type: "SALE_REJECTED_BY_USER", at: Date.now() })}>Reject</button>
-          <button className="rounded-xl bg-ink px-3 py-3 font-semibold text-paper" onClick={() => act({ type: "SALE_SIGNED_SUBMITTED", at: Date.now(), signature: sig("sale"), lastValidBlockHeight: 1000 })}>Sign sale (demo)</button>
+        {step === "alerted" && <button className="btn btn-primary w-full rounded-xl bg-signal px-4 py-3.5 text-lg font-bold text-on-signal shadow-md" onClick={() => act({ type: "USER_TAP", at: Date.now() })}>Deploy Airbag</button>}
+        {step === "awaiting_sale_signature" && <div className="grid grid-cols-2 gap-2"><button className="btn rounded-xl border-2 border-line px-3 py-3 font-medium" onClick={() => act({ type: "SALE_REJECTED_BY_USER", at: Date.now() })}>Reject</button>
+          <button className="btn rounded-xl bg-ink px-3 py-3 font-semibold text-paper shadow-md" onClick={() => act({ type: "SALE_SIGNED_SUBMITTED", at: Date.now(), signature: sig("sale"), lastValidBlockHeight: 1000 })}>Sign sale (demo)</button>
           <p className="col-span-2 text-xs text-ink-3">Selling to estimate {fmUsd(expected)} USDC at ~0.85 bid.</p></div>}
-        {step === "awaiting_deposit_signature" && <div className="grid grid-cols-2 gap-2"><button className="rounded-xl border border-line px-3 py-3" onClick={() => act({ type: "DEPOSIT_REJECTED_BY_USER", at: Date.now() })}>Reject</button>
-          <button className="rounded-xl bg-ink px-3 py-3 font-semibold text-paper" onClick={() => act({ type: "DEPOSIT_SIGNED_SUBMITTED", at: Date.now(), signature: sig("dep"), lastValidBlockHeight: 1000 })}>Sign deposit {fmUsd(r.depositAmount)} (demo)</button>
+        {step === "awaiting_deposit_signature" && <div className="grid grid-cols-2 gap-2"><button className="btn rounded-xl border-2 border-line px-3 py-3 font-medium" onClick={() => act({ type: "DEPOSIT_REJECTED_BY_USER", at: Date.now() })}>Reject</button>
+          <button className="btn rounded-xl bg-ink px-3 py-3 font-semibold text-paper shadow-md" onClick={() => act({ type: "DEPOSIT_SIGNED_SUBMITTED", at: Date.now(), signature: sig("dep"), lastValidBlockHeight: 1000 })}>Sign deposit {fmUsd(r.depositAmount)} (demo)</button>
           <p className="col-span-2 text-xs text-ink-3">Deposit capped at USDC actually received ({fmUsd(r.usdcReceived)}) and your authorization.</p></div>}
         {(step === "sale_failed" || step === "deposit_failed") && <button className="w-full rounded-xl bg-ink px-4 py-3 font-semibold text-paper" onClick={() => act({ type: "USER_TAP", at: Date.now() })}>Try again</button>}
         {step === "uncertain_deposit" && <button className="w-full rounded-xl bg-ink px-4 py-3 font-semibold text-paper" onClick={() => act({ type: "COLLATERAL", at: Date.now(), collateral: r.collateralBefore + r.depositAmount, positionExists: true })}>Check Phoenix balance on-chain</button>}
