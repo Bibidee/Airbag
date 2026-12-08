@@ -32,3 +32,11 @@ Owner: personal review and hackathon submission. Merge: `main` is an ancestor of
 * Renamed Airbag → Wicklift across code, files, storage keys, docs, favicon. Remaining "Airbag" strings are only the GitHub repo URL and working branch name (not renamed; renaming would break this session's push target and the Vercel git link). Rename the repo in GitHub settings when convenient.
 * Vercel project renamed `wicklift`; production deployment dpl_HyNHq8rzeLTAGWRnsZB8GEbb9nTS (commit 472f01a) READY at https://the-wicklift.vercel.app. Verified via Vercel fetch: `/api/status` 200, `/plan` 200, `/api/jupiter/markets` 200 with live Jupiter books. The old the-airbag.vercel.app alias still points at this deployment.
 * Not verified with real funds: wallet signing, Jupiter sell proceeds currency, swap simulation, Phoenix mainnet deposit. See docs/mainnet-roundtrip.md. LiteSVM evidence: docs/evidence/litesvm-run.json (localnet, test funds).
+
+## Review follow-up (8 Dec 2026)
+* Proceeds are now reconciled from confirmed transactions on the sale's order account (`lib/proceeds*.ts`, `/api/jupiter/proceeds`); conversion is capped at that sale's JupUSD; deposits at attributable USDC minus already deposited, and a UNCERTAIN deposit locks further deposits until the user confirms it was not sent.
+* Planner: per-level buy fees, sale fee, today's bid depth, books for contracts that only become eligible after margin (`/api/jupiter/markets?liqs=`).
+* Tests: 200 unit, 34 browser (incl. `e2e/wallet-flow.spec.ts`, mock wallet + fixtures; NOT mainnet evidence).
+* `main` fast-forwarded to the finished implementation; production deployment dpl_GqEUiQDkmtqr9i76izi5xVYny46N (commit 8ca8afe) READY at https://the-wicklift.vercel.app; verified via Vercel fetch: new headline, no "Airbag" text, `/api/jupiter/proceeds` returns attributable zero (and flags failed txs) for an unrelated account.
+* Blocked: renaming the GitHub repository (the proxy refuses repository-settings writes). Owner action: GitHub → Settings → rename `Airbag` to `Wicklift`; GitHub redirects the old URL and Vercel follows.
+* No mainnet round trip has been run. Evidence file `docs/evidence/mainnet-roundtrip.json` does not exist and must not until `scripts/verify-roundtrip.ts` passes.
