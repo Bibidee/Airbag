@@ -1,0 +1,486 @@
+{
+ "authority": "6qmpC6JnxSQiEpGyqjhDX9JupB6amm55jBZf2iJrssuv",
+ "amount": "5000000",
+ "phoenixProgram": null,
+ "trader": {
+  "flags": 63,
+  "state": "active",
+  "capabilities": {
+   "placeLimitOrder": {
+    "immediate": true,
+    "viaColdActivation": false
+   },
+   "placeMarketOrder": {
+    "immediate": true,
+    "viaColdActivation": false
+   },
+   "riskIncreasingTrade": {
+    "immediate": true,
+    "viaColdActivation": false
+   },
+   "riskReducingTrade": {
+    "immediate": true,
+    "viaColdActivation": false
+   },
+   "depositCollateral": {
+    "immediate": true,
+    "viaColdActivation": false
+   },
+   "withdrawCollateral": {
+    "immediate": true,
+    "viaColdActivation": false
+   }
+  },
+  "traderKey": "HWKJ4BUy9tn9q2DRacpLPuWNKtudDJHyC79TunVdFa2K",
+  "slot": 478786292,
+  "slotIndex": 426,
+  "traderPdaIndex": 0,
+  "traderSubaccountIndex": 0,
+  "authority": "6qmpC6JnxSQiEpGyqjhDX9JupB6amm55jBZf2iJrssuv",
+  "collateralBalance": {
+   "value": -76586921,
+   "decimals": 6,
+   "ui": "-76.586921"
+  },
+  "spotCollaterals": [],
+  "effectiveCollateral": {
+   "value": 290393254,
+   "decimals": 6,
+   "ui": "290.393254"
+  },
+  "effectiveCollateralForWithdrawals": {
+   "value": -76832746,
+   "decimals": 6,
+   "ui": "-76.832746"
+  },
+  "withdrawableQuoteCollateral": {
+   "value": 0,
+   "decimals": 6,
+   "ui": "0.000000"
+  },
+  "lockedDepositRemaining": {
+   "value": 0,
+   "decimals": 6,
+   "ui": "0.000000"
+  },
+  "unsettledFundingOwed": {
+   "value": 0,
+   "decimals": 6,
+   "ui": "0.000000"
+  },
+  "accumulatedFunding": {
+   "value": -5953,
+   "decimals": 6,
+   "ui": "-0.005953"
+  },
+  "portfolioValue": {
+   "value": 382199754,
+   "decimals": 6,
+   "ui": "382.199754"
+  },
+  "maintenanceMargin": {
+   "value": 6054328,
+   "decimals": 6,
+   "ui": "6.054328"
+  },
+  "cancelMargin": {
+   "value": 9081492,
+   "decimals": 6,
+   "ui": "9.081492"
+  },
+  "initialMargin": {
+   "value": 12108656,
+   "decimals": 6,
+   "ui": "12.108656"
+  },
+  "initialMarginForWithdrawals": {
+   "value": 12108656,
+   "decimals": 6,
+   "ui": "12.108656"
+  },
+  "unrealizedPnl": {
+   "value": -245825,
+   "decimals": 6,
+   "ui": "-0.245825"
+  },
+  "discountedUnrealizedPnl": {
+   "value": -245825,
+   "decimals": 6,
+   "ui": "-0.245825"
+  },
+  "riskState": "healthy",
+  "riskTier": "safe",
+  "positions": [
+   {
+    "symbol": "SOL",
+    "positionSize": {
+     "value": 357,
+     "decimals": 2,
+     "ui": "3.57"
+    },
+    "virtualQuotePosition": {
+     "value": -211732625,
+     "decimals": 6,
+     "ui": "-211.732625"
+    },
+    "entryPrice": {
+     "value": 59310000,
+     "decimals": 6,
+     "ui": "59.310000"
+    },
+    "unrealizedPnl": {
+     "value": -245825,
+     "decimals": 6,
+     "ui": "-0.245825"
+    },
+    "discountedUnrealizedPnl": {
+     "value": -245825,
+     "decimals": 6,
+     "ui": "-0.245825"
+    },
+    "positionInitialMargin": {
+     "value": 8459472,
+     "decimals": 6,
+     "ui": "8.459472"
+    },
+    "initialMargin": {
+     "value": 12108656,
+     "decimals": 6,
+     "ui": "12.108656"
+    },
+    "maintenanceMargin": {
+     "value": 6054328,
+     "decimals": 6,
+     "ui": "6.054328"
+    },
+    "backstopMargin": {
+     "value": 2421731,
+     "decimals": 6,
+     "ui": "2.421731"
+    },
+    "limitOrderMargin": {
+     "value": 3649184,
+     "decimals": 6,
+     "ui": "3.649184"
+    },
+    "positionValue": {
+     "value": 211486800,
+     "decimals": 6,
+     "ui": "211.486800"
+    },
+    "unsettledFunding": {
+     "value": 0,
+     "decimals": 6,
+     "ui": "0.000000"
+    },
+    "accumulatedFunding": {
+     "value": -5953,
+     "decimals": 6,
+     "ui": "-0.005953"
+    },
+    "liquidationPrice": {
+     "value": 319600,
+     "decimals": 4,
+     "ui": "31.9600"
+    },
+    "takeProfitPrice": null,
+    "stopLossPrice": null
+   }
+  ],
+  "limitOrders": {
+   "SOL": [
+    {
+     "price": {
+      "value": 588800,
+      "decimals": 4,
+      "ui": "58.8800"
+     },
+     "side": 0,
+     "orderSequenceNumber": "18446744073623287240",
+     "initialTradeSize": {
+      "value": 77,
+      "decimals": 2,
+      "ui": "0.77"
+     },
+     "tradeSizeRemaining": {
+      "value": 77,
+      "decimals": 2,
+      "ui": "0.77"
+     },
+     "marginRequirement": {
+      "value": 1824592,
+      "decimals": 6,
+      "ui": "1.824592"
+     },
+     "marginFactor": {
+      "value": 10000,
+      "decimals": 4,
+      "ui": "1.0000"
+     },
+     "isReduceOnly": false,
+     "isStopLoss": false,
+     "isStopLossDirection": false
+    },
+    {
+     "price": {
+      "value": 586400,
+      "decimals": 4,
+      "ui": "58.6400"
+     },
+     "side": 0,
+     "orderSequenceNumber": "18446744073623287239",
+     "initialTradeSize": {
+      "value": 77,
+      "decimals": 2,
+      "ui": "0.77"
+     },
+     "tradeSizeRemaining": {
+      "value": 77,
+      "decimals": 2,
+      "ui": "0.77"
+     },
+     "marginRequirement": {
+      "value": 1824592,
+      "decimals": 6,
+      "ui": "1.824592"
+     },
+     "marginFactor": {
+      "value": 10000,
+      "decimals": 4,
+      "ui": "1.0000"
+     },
+     "isReduceOnly": false,
+     "isStopLoss": false,
+     "isStopLossDirection": false
+    },
+    {
+     "price": {
+      "value": 593600,
+      "decimals": 4,
+      "ui": "59.3600"
+     },
+     "side": 1,
+     "orderSequenceNumber": "86264377",
+     "initialTradeSize": {
+      "value": 234,
+      "decimals": 2,
+      "ui": "2.34"
+     },
+     "tradeSizeRemaining": {
+      "value": 234,
+      "decimals": 2,
+      "ui": "2.34"
+     },
+     "marginRequirement": {
+      "value": 0,
+      "decimals": 6,
+      "ui": "0.000000"
+     },
+     "marginFactor": {
+      "value": 0,
+      "decimals": 4,
+      "ui": "0.0000"
+     },
+     "isReduceOnly": false,
+     "isStopLoss": false,
+     "isStopLossDirection": false
+    },
+    {
+     "price": {
+      "value": 596000,
+      "decimals": 4,
+      "ui": "59.6000"
+     },
+     "side": 1,
+     "orderSequenceNumber": "86264378",
+     "initialTradeSize": {
+      "value": 234,
+      "decimals": 2,
+      "ui": "2.34"
+     },
+     "tradeSizeRemaining": {
+      "value": 234,
+      "decimals": 2,
+      "ui": "2.34"
+     },
+     "marginRequirement": {
+      "value": 0,
+      "decimals": 6,
+      "ui": "0.000000"
+     },
+     "marginFactor": {
+      "value": 0,
+      "decimals": 4,
+      "ui": "0.0000"
+     },
+     "isReduceOnly": false,
+     "isStopLoss": false,
+     "isStopLossDirection": false
+    }
+   ]
+  },
+  "maxPositions": 128,
+  "lastDepositSlot": 460798083,
+  "isInActiveTraders": true,
+  "makerFeeOverrideMultiplier": 0.9,
+  "takerFeeOverrideMultiplier": 0.9
+ },
+ "ixs": [
+  {
+   "programAddress": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+   "accounts": [
+    {
+     "address": "6qmpC6JnxSQiEpGyqjhDX9JupB6amm55jBZf2iJrssuv",
+     "role": 3
+    },
+    {
+     "address": "3pYTq9o5kccRfUSPPD1dGcEs12MeDeTLRvBN6ffeuTz5",
+     "role": 1
+    },
+    {
+     "address": "6qmpC6JnxSQiEpGyqjhDX9JupB6amm55jBZf2iJrssuv",
+     "role": 0
+    },
+    {
+     "address": "PhUsd11YkbjSaWjFncfAAmatntsjx3MgDR9B6g1ks3A",
+     "role": 0
+    },
+    {
+     "address": "11111111111111111111111111111111",
+     "role": 0
+    },
+    {
+     "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+     "role": 0
+    }
+   ],
+   "data": {
+    "__u8": [
+     1
+    ]
+   }
+  },
+  {
+   "programAddress": "EMBERpYNE6ehWmXymZZS2skiFmCa9V5dp14e1iduM5qy",
+   "accounts": [
+    {
+     "address": "6qmpC6JnxSQiEpGyqjhDX9JupB6amm55jBZf2iJrssuv",
+     "role": 2
+    },
+    {
+     "address": "6ur7v6AXNpnHeEb6xuk7PyezvZ1i5GrgYyWZkNCpzbRz",
+     "role": 0
+    },
+    {
+     "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+     "role": 0
+    },
+    {
+     "address": "PhUsd11YkbjSaWjFncfAAmatntsjx3MgDR9B6g1ks3A",
+     "role": 1
+    },
+    {
+     "address": "4H9jmAbmdQ6wqNLrC7rC9vghNt5e3YLUmZEyzAc6u4jx",
+     "role": 1
+    },
+    {
+     "address": "3pYTq9o5kccRfUSPPD1dGcEs12MeDeTLRvBN6ffeuTz5",
+     "role": 1
+    },
+    {
+     "address": "FKcEb4TdPDTRuMnQDpSEPQBcrm15S73xiUD6Qf8ZLUkq",
+     "role": 1
+    },
+    {
+     "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+     "role": 0
+    }
+   ],
+   "data": {
+    "__u8": [
+     242,
+     35,
+     198,
+     137,
+     82,
+     225,
+     242,
+     182,
+     64,
+     75,
+     76,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "programAddress": "EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih",
+   "accounts": [
+    {
+     "address": "EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih",
+     "role": 0
+    },
+    {
+     "address": "GdxfTLSsdSY37G6fZoYtdGDSfgFnbT2EmRpuePZxWShS",
+     "role": 0
+    },
+    {
+     "address": "2zskx2iyCvb6Stg7RBZkt1f6MrF4dpYtMG3yMvKwqtUZ",
+     "role": 1
+    },
+    {
+     "address": "6qmpC6JnxSQiEpGyqjhDX9JupB6amm55jBZf2iJrssuv",
+     "role": 2
+    },
+    {
+     "address": "3pYTq9o5kccRfUSPPD1dGcEs12MeDeTLRvBN6ffeuTz5",
+     "role": 1
+    },
+    {
+     "address": "HWKJ4BUy9tn9q2DRacpLPuWNKtudDJHyC79TunVdFa2K",
+     "role": 1
+    },
+    {
+     "address": "csZXgw2G58hbiWc9ndxaxrQVYVvqdXgQzYLuznEzHJu",
+     "role": 1
+    },
+    {
+     "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+     "role": 0
+    },
+    {
+     "address": "HCrPXLByGqRh2szQi3gj7oRdRVBNi1gccAyn4CQCT3HK",
+     "role": 1
+    },
+    {
+     "address": "2U32rSzzrQS3eVmGHsnbw5kcqKF3wQXpHGd3hMq5YJok",
+     "role": 1
+    }
+   ],
+   "data": {
+    "__u8": [
+     202,
+     39,
+     52,
+     211,
+     53,
+     20,
+     250,
+     88,
+     64,
+     75,
+     76,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  }
+ ]
+}
