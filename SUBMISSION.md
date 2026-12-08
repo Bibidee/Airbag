@@ -10,7 +10,7 @@
 ## Status at a glance (honest)
 | Works today (real) | Not live today |
 |---|---|
-| Reads any Phoenix SOL long and shows the authoritative liquidation price (Phoenix mark price, subaccount selection) | **Buying and selling the protection contract.** Kalshi restricted API access to DFlow (Solflare notice, July 2026) and the DFlow prediction-markets metadata host does not resolve, including from Vercel's Frankfurt region (tested). Jupiter's guide also says Kalshi markets are legacy with new buys rejected (`kalshi_buys_disabled`). See `docs/dflow-situation.md` |
+| Reads any Phoenix SOL long and shows the authoritative liquidation price (Phoenix mark price, subaccount selection) | **A verified live buy through DFlow/Kalshi.** Kalshi restricted API access to DFlow (Solflare notice, July 2026) and the DFlow prediction-markets metadata host does not resolve, including from Vercel's Frankfurt region (tested). Jupiter's guide also says Kalshi markets are legacy with new buys rejected (`kalshi_buys_disabled`). See `docs/dflow-situation.md` |
 | Real Kalshi order books, shown as indicative estimates (not executable quotes) | No real-money rescue has occurred. Nothing here has been bought, sold or deposited with real funds |
 | Wick Replay on real 2026 Coinbase + Kalshi data, corrected method, stress tests, limits (`/replay`) | |
 | Fail-closed transaction guard and server-side order validation | |

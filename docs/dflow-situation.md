@@ -12,7 +12,8 @@ This is an upstream access decision, not a rate-limit or a bug on our side. Airb
 | DFlow API index (https://pond.dflow.net/llms.txt) | 74 entries; the word "prediction" appears 0 times; no Kalshi/outcome-token/metadata endpoint listed. | 8 Dec 2026 |
 | `dev-prediction-markets-api.dflow.net` | No DNS answer from this environment or from Vercel ("fetch failed"). | 8 Dec 2026 (twice) |
 | DFlow Trade API (`dev-quote-api.dflow.net`) | Reachable; an unrelated USDC to SOL quote works. This proves nothing about outcome tokens. | 8 Dec 2026 |
-| Jupiter docs (developers.jup.ag/docs/prediction; docs.jup.ag/user-docs/trade/predict/*) | Zero mentions of Kalshi in these pages. Markets are "mainly Polymarket" plus Jupiter Forecast short-duration markets. Buy orders from United States, South Korea and Australia IP addresses are rejected (`unsupported_region`). Production use needs an API key. We did not find a Jupiter statement that "Kalshi buys are disabled"; Jupiter's current pages simply no longer describe a Kalshi route. | 8 Dec 2026 |
+| Jupiter guide "How to Build a Prediction Market App on Solana" (developers.jup.ag/docs/guides/how-to-build-a-prediction-market-app-on-solana.md; found later on 8 Dec via the docs llms.txt) | **"Kalshi markets are legacy: new buys are rejected with `kalshi_buys_disabled`."** This CONFIRMS the independent reviewer's claim. (An earlier version of this table said no Kalshi mention was found; that was true only of the overview and FAQ pages I had read.) | 8 Dec 2026 |
+| Jupiter docs overview pages (developers.jup.ag/docs/prediction; docs.jup.ag/user-docs/trade/predict/*) | Zero mentions of Kalshi in these pages. Markets are "mainly Polymarket" plus Jupiter Forecast short-duration markets. Buy orders from United States, South Korea and Australia IP addresses are rejected (`unsupported_region`). Production use needs an API key. We did not find a Jupiter statement that "Kalshi buys are disabled"; Jupiter's current pages simply no longer describe a Kalshi route. | 8 Dec 2026 |
 | World (https://world.xyz) | A single-page app; its docs host (docs.world.xyz) is not reachable from this environment. Press coverage (not primary) describes short-duration BTC up/down and sports markets at launch. We could not establish a SOL price-touch market, its rules, an API, or permissions. **Not established.** | 8 Dec 2026 |
 
 ## Is there a legitimate live route for the same mechanism?
@@ -39,3 +40,16 @@ owner can authorise. **We did not integrate it.** It is documented here as a pos
 * `/status` reports the DFlow probe result and, since 8 Dec 2026, this explanation.
 * The Demo (scripted) and Wick Replay (real Kalshi history, model-priced expiry) are unaffected and labelled.
 * No provider restriction is bypassed. No real-money trade has been made.
+
+
+## Update 8 Dec 2026: what was tested after the first write-up
+
+1. **fra1 region retest.** Functions were pinned to Vercel `fra1` (verified from the `x-vercel-id` header: `iad1::fra1::…`). The DFlow metadata call from the server still fails with `fetch failed`: the host has no DNS record, so a region cannot fix it. DFlow stays disabled.
+2. **Jupiter Prediction hedge route (built; not exercised with real funds).**
+   * From `fra1`, Jupiter does NOT return `unsupported_region` for a buy build (from our US-based tooling it does).
+   * `POST /orders` for a $5 YES buy on an open SOL dip market returned a real unsigned transaction. Decoded (address lookup tables resolved over RPC): compute-budget, create JupUSD ATA, a Jupiter aggregator swap (USDC to JupUSD), and a Jupiter prediction-program order; the user is the fee payer, with a second READ-ONLY signer (a Jupiter keeper). The program ids and the keeper are pinned in `lib/jupiter-guard.ts` and were observed from that response, not from Jupiter's docs.
+   * Because aggregator instruction data is not hand-decoded, the server also SIMULATES the unsigned transaction and refuses it unless the user's USDC falls by at most the authorized amount and SOL by at most 0.025.
+   * Sell (`DELETE /positions/{pubkey}`) could not be exercised without an open position, so it is guarded the same way but untested against a real response. Proceeds may arrive as JupUSD; Airbag does not swap and deposits only USDC it observes.
+   * The Phoenix deposit builder (`/api/phoenix/deposit`) builds with the Rise SDK, re-verifies the instructions and the trader account (re-derived independently), and simulates; it was built successfully for a real public account (never signed).
+3. **Coverage limit.** Jupiter currently lists SOL dip strikes at $10/$20/$30/$40/$50 (December monthly, a weekly and the 2026 yearly event). The strike must sit between liquidation + 3% and the mark, so only positions with a liquidation price below about $48 can be matched at today's ~$60 mark. The verified example account (liq $53.70) gets "no protection offered".
+4. **Different contract.** Polymarket "Solana dip" resolves on a Binance SOL/USDT 1-minute low, not Kalshi's index; fees and the $5 minimum differ. The Wick Replay studied the Kalshi contract and does not describe this one.
