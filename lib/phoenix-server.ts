@@ -14,8 +14,8 @@ export async function solPrice(): Promise<{ price: number; at: string; ageMs: nu
 
 let clientP: Promise<any> | null = null;
 export async function phoenixClient() {
-  const url = heliusUrl();
-  if (!url) throw new Error("server RPC not configured");
+  // Read-only snapshots only need an RPC for client construction; fall back to the public endpoint when Helius is not configured.
+  const url = heliusUrl() ?? "https://api.mainnet-beta.solana.com";
   clientP ??= (async () => {
     const { createPhoenixClient } = await import("@ellipsis-labs/rise");
     const c = createPhoenixClient({ apiUrl: PHOENIX_API, rpcUrl: url, exchangeMetadata: { stream: false } });

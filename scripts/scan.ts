@@ -1,3 +1,4 @@
+export {};
 // Dev tool: find real public Phoenix accounts and report how the V1 parser classifies them (read-only).
 const key = process.env.HELIUS_API_KEY!; const rpc = `https://mainnet.helius-rpc.com/?api-key=${key}`;
 const base = process.env.BASE ?? "http://localhost:3100";
