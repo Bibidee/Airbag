@@ -9,9 +9,14 @@ Branch: `claude/airbag-solana-perps-99xvks`. Deadline: Tue 8 Dec 2026, 4:00pm ET
 * UI: Protect (live read-only + wallet connect), Demo (resettable, 5 scenarios), Wick Replay, Evidence/status. Mobile + desktop e2e (16 passing).
 * CI workflow, docs set.
 
+## Corrective pass (2026-12-08)
+* BigInt DTO bug fixed; route + browser tests; verified on production with a real eligible public account.
+* DFlow/Kalshi situation documented (docs/dflow-situation.md); order route and transaction guard hardened; no live purchase is claimed.
+* Replay corrected (strict alignment, 60 s freshness, fee) with stress tests, lead times, overlap limits; headline 5x: Airbag 8 vs margin 5 of 21 (earlier run said 14). UI/docs updated.
+* Latest production deploy: commit e28cbca. 156 unit tests, 18 browser tests passing. Screenshots and demo video regenerated from production.
+
 ## Blocked / not done
-* DFlow metadata API unreachable from this environment, so live outcome-token buy/sell is disabled (honest state in UI).
-* No real-money transaction. Wallet-extension signing not testable in CI.
+* Live outcome-token buy/sell disabled (Kalshi reportedly restricted DFlow access; metadata host unreachable). No real-money transaction or rescue has occurred. Wallet-extension signing not testable in CI.
 
 ## Next
-Vercel deploy + prod smoke test, security/adversarial review pass, SUBMISSION.md, MORNING-REVIEW.md with matrix, demo video/script.
+Owner: personal review and hackathon submission. Merge: `main` is an ancestor of the branch (fast-forward, no conflicts).

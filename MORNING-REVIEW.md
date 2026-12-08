@@ -1,14 +1,14 @@
 # MORNING-REVIEW
 
-**Overall: a complete, deployed, honest product with ONE major blocked capability: live DFlow outcome-token buy/sell (no verifiable endpoint). Everything else feasible is done and tested. No real-money transaction was made. The hackathon entry has NOT been submitted.**
+**Overall: a complete, deployed, honest product with ONE major blocked capability: live DFlow outcome-token buy/sell (Kalshi reportedly restricted DFlow API access; see docs/dflow-situation.md. A Polymarket-sourced Solana price market exists on Jupiter but is a different instrument and was NOT integrated). Everything else feasible is done and tested. No real-money transaction was made. The hackathon entry has NOT been submitted.**
 
 * **Public app:** https://the-airbag.vercel.app (Vercel project `airbag`, production, deployment protection off). Verified via Vercel's fetch tool: `/`, `/demo`, `/api/status`, `/api/phoenix/trader`.
 * **Repo:** https://github.com/Bibidee/Airbag · branch `claude/airbag-solana-perps-99xvks` · final commit: see `git log -1` / PROGRESS.md.
-* **Latest deploy:** commit `1d7d9e0` (dpl_Ad9va4da4jKoCg4VmN9R7ykukGWN), READY and aliased to the-airbag.vercel.app per Vercel. I could not fetch the live pages from my container (proxy 403), so **please eyeball the live site**: hero headline, theme toggle, Launch app → /app, Connect modal.
+* **Latest deploy:** commit `e28cbca` (dpl_13B1sqB32kwL1dEXDtg2VoxG3ZCL), production, READY, aliased to the-airbag.vercel.app. Verified after deploy: `/api/status` (Helius live `getSlot` ok, Phoenix mark price ok, Kalshi 4 open strikes, DFlow live trading off with the Solflare/Kalshi reason) and `/api/phoenix/trader?authority=77ve7F8Q…Vod14` returned a real read-only position (15 SOL, Phoenix liq $53.70 vs model $53.70, mark price source). A mobile real-browser run of the account inspection on production passed (`docs/screenshots/app-account-mobile.png`).
 * **Deadline:** Tue 8 Dec 2026, 4:00 pm ET (10:00 pm Lagos), confirmed on the official page.
 
 ## Exact actions for you
-1. **Set `HELIUS_API_KEY` in Vercel** (Project airbag → Settings → Environment Variables → Production, tick Sensitive, then redeploy). I did not pass your key through a tool call to avoid exposing it. Until then `/api/rpc` is off and Phoenix reads use the public Solana RPC (works, less reliable). Status page shows “Helius: not configured”.
+1. ~~Set `HELIUS_API_KEY`~~ done by you; production status shows Helius ok.
 1b. Optional: email alert list needs `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `KV_REST_API_URL`, `KV_REST_API_TOKEN` in Vercel. Without all four the form is hidden. It is an alert list, **not a login**; Turnstile is only a bot check. Real email login (Privy etc.) is NOT built.
 2. Review the app and the video (`docs/video/airbag-walkthrough.mp4`), then **submit personally** using `SUBMISSION.md`.
 3. Optional, only if you want a real round trip: tell me; it needs your wallet, DFlow Proof verification and funds, and a verifiable DFlow prediction-market route (currently missing).
@@ -16,9 +16,9 @@
 ## Completion matrix
 | Requirement | Status | Evidence |
 |---|---|---|
-| Financial core (money, liq, strike match, sizing, alternatives) | PASS | 136 vitest tests |
+| Financial core (money, liq, strike match, sizing, alternatives) | PASS | 156 vitest tests |
 | Phoenix: trader parsing, liq price, deposit build + verify | PASS | real SDK/snapshot fixtures; live route returns real rejections on mainnet accounts |
-| Phoenix: eligible live position end-to-end on real data | BLOCKED | scanned 10 public accounts, none eligible (Phoenix rate-limited the scan); path covered by fixtures |
+| Phoenix: eligible live position end-to-end on real data | PASS | CORRECTION: the earlier "none eligible" was caused by a BigInt JSON-serialization bug that made eligible accounts return 503. Fixed with an explicit DTO + route-level regression test; `scripts/scan.ts` found eligible public accounts and production returned a real position. Fixture-based tests are labelled `[fixture]`. |
 | Kalshi live books + quotes | PASS | `/api/status`: 4 open strikes |
 | DFlow Trade API quote route | PASS | live probe: USDC→SOL quote OK |
 | DFlow prediction-market metadata / outcome mints | BLOCKED | host unreachable from container and Vercel; absent from DFlow's current docs index |
@@ -40,8 +40,8 @@
 | Adversarial review | PASS | `docs/adversarial-review.md` |
 
 ## Test results (actual)
-* `npm test`: 136/136 passed (mocked + fixture-based; DFlow fixtures are mocks).
-* `npx playwright test`: 16/16 passed after updating the live-mode test for the new connect flow (8 tests × mobile 390px and desktop 1280px) against a local production build. Production smoke was done with Vercel's fetch tool because my container's proxy cannot reach `vercel.app`; to run the e2e suite against production: `BASE_URL=https://the-airbag.vercel.app npx playwright test`.
+* `npm test`: 156/156 passed (mocked + fixture-based; DFlow fixtures are mocks).
+* `npx playwright test`: 18/18 passed after updating the live-mode test for the new connect flow (9 tests × mobile 390px and desktop 1280px, includes a fixture eligible-position test) against a local production build. Production smoke was done with Vercel's fetch tool because my container's proxy cannot reach `vercel.app`; to run the e2e suite against production: `BASE_URL=https://the-airbag.vercel.app npx playwright test`.
 * `npm run lint` (tsc): clean. `npm run build`: passes (also on Vercel).
 
 ## Replay results
