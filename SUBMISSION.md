@@ -7,11 +7,22 @@
 
 **Short:** Airbag turns a Kalshi “how low will SOL get” contract into Phoenix margin: when SOL nears your liquidation price the contract is worth more, so you sell it and deposit the USDC. Two signatures, never atomic, never guaranteed.
 
+## Status at a glance (honest)
+| Works today (real) | Not live today |
+|---|---|
+| Reads any Phoenix SOL long and shows the authoritative liquidation price (Phoenix mark price, subaccount selection) | **Buying and selling the protection contract.** Kalshi restricted API access to DFlow (Solflare notice, July 2026) and the DFlow prediction-markets metadata host does not resolve, including from Vercel's Frankfurt region (tested). Jupiter's guide also says Kalshi markets are legacy with new buys rejected (`kalshi_buys_disabled`). See `docs/dflow-situation.md` |
+| Real Kalshi order books, shown as indicative estimates (not executable quotes) | No real-money rescue has occurred. Nothing here has been bought, sold or deposited with real funds |
+| Wick Replay on real 2026 Coinbase + Kalshi data, corrected method, stress tests, limits (`/replay`) | |
+| Fail-closed transaction guard and server-side order validation | |
+| Demo mode: the full buy, alert, sell, deposit flow with simulated numbers, clearly labelled | |
+
+The live page is therefore a read-only risk monitor and protection pricer; the Demo shows the complete rescue flow with pretend numbers.
+
 **Problem.** Getting liquidated is the loss leveraged traders feel most; extra margin ties up capital whether or not it is needed.
 **Product.** Reads one Phoenix SOL long (USDC collateral), computes the liquidation price, matches a Kalshi strike ≥3% above it, quotes premium/fees/executable bid/new liquidation price, and shows the same-budget “just add margin” and “reduce position” alternatives. A watcher alerts at bid ≥ 0.85 or mark within 2% of the strike; one tap starts a requote → sale → confirmed USDC → Phoenix deposit → verified credit flow with a timestamped timeline.
 **Why Solana.** Phoenix perps, DFlow outcome tokens and USDC settle on one chain, so sale and deposit are two quick transactions.
 **Phoenix integration (real).** Rise SDK trader state, authoritative liquidation price, V1 eligibility rules, deposit instructions built with `buildDepositIxs` and decoded locally before signing (tested on real SDK output and a mainnet snapshot).
-**DFlow/Kalshi integration.** Kalshi books and 2026 history are real. DFlow's Trade API quote route is live-probed. DFlow outcome-token buy/sell is **not live**: the prediction-market metadata API is unreachable and absent from DFlow's current docs; adapters are fixture-tested and live trading stays disabled.
+**DFlow/Kalshi integration.** Kalshi books and 2026 history are real. DFlow's Trade API quote route is live-probed. DFlow outcome-token buy/sell is **not live** (see the status table); adapters are fixture-tested and live trading stays disabled.
 **Interface and extras (all original, no third-party code).** Landing page with a draggable illustrative “wick” scene; liquidation calculator using the same math as the app; real Kalshi bid/ask strip; Connect modal (Wallet Standard wallets or a read-only address; no keys ever handled); in-tab browser alerts when the mark nears liquidation; a labelled share-image route (`/api/card`, estimate only). An optional email *alert list* (not a login) is behind Cloudflare Turnstile and stays hidden unless configured. UI design was prototyped in Framer (https://framer.com/projects/9eIjOiLfnf2epzeCLOsN, unpublished) and then implemented in the Next app.
 **Architecture.** Next.js App Router on Vercel; server routes for RPC proxy, Phoenix reads, rate-limited shared DFlow/Kalshi upstream; pure tested core; noncustodial client-side signing. See `docs/architecture.md`.
 **Target users.** Levered Phoenix SOL traders; later other perps venues.

@@ -26,7 +26,8 @@ export default function Home() {
           <p className="glass inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold"><span className="h-2 w-2 rounded-full bg-signal-ink" />Liquidation protection · one Phoenix SOL long</p>
           <h1 className="h-xl text-[3.3rem] sm:text-[5.6rem]">Buy the <em>airbag</em> before the wick.</h1>
           <p className="max-w-lg text-lg leading-relaxed mute sm:text-xl">Airbag prices a Kalshi touch contract below your liquidation price, watches your position, and lets you rescue it in one tap. You sign every step.</p>
-          <div className="flex flex-wrap gap-3"><Link href="/app" className={btnP}>Launch app <span aria-hidden="true">→</span></Link><Link href="/demo" className={btnS}>Try the demo</Link></div>
+          <div className="flex flex-wrap gap-3"><Link href="/demo" className={btnP}>Try the demo <span aria-hidden="true">→</span></Link><Link href="/app" className={btnS}>Check a real position (read-only)</Link></div>
+          <ol className="max-w-lg space-y-1 text-sm mute"><li><b className="text-ink">1.</b> Try the demo: a pretend rescue, no wallet.</li><li><b className="text-ink">2.</b> Check a real position: paste any Phoenix address.</li><li><b className="text-ink">3.</b> See the replay: did it help on real 2026 prices?</li></ol>
           <dl className="grid max-w-md grid-cols-3 gap-4 border-t border-line pt-6">
             {[["2", "signatures, both yours"], ["0", "keys we hold"], ["245", "replay entries per leverage"]].map(([a, b]) => <div key={b}><dt className="h-xl num text-4xl">{a}</dt><dd className="mt-1 text-xs mute">{b}</dd></div>)}
           </dl>
@@ -38,7 +39,7 @@ export default function Home() {
 
       <section id="calc" className="space-y-12"><Reveal><Head eyebrow="Try your numbers" sub="No wallet needed. See where a long would be liquidated and how close the mark is.">How close are <em>you?</em></Head></Reveal><Reveal delay={80}><Calculator /></Reveal></section>
 
-      <section id="markets" className="space-y-10"><Reveal><Head eyebrow="Real prices · read only" sub="These are the Kalshi “how low will SOL get this month” contracts Airbag prices your protection with.">The contracts under <em>your</em> liquidation.</Head></Reveal><Reveal delay={80}><MarketsStrip /></Reveal></section>
+      <section id="markets" className="space-y-10"><Reveal><Head eyebrow="Real Kalshi prices · indicative, not for sale" sub="These are the Kalshi “how low will SOL get this month” contracts Airbag prices your protection with.">The contracts under <em>your</em> liquidation.</Head></Reveal><Reveal delay={80}><MarketsStrip /></Reveal></section>
 
       <section id="replay" className="space-y-12">
         <Reveal><Head eyebrow="Wick Replay · model-priced simulation" sub="245 daily historical entries per leverage, same $33 budget, same price path. Misses and stress tests included.">Did it actually <em>help?</em></Head></Reveal>
