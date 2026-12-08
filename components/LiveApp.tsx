@@ -84,7 +84,7 @@ export default function LiveApp() {
               <p className="mt-1 text-xs text-ink-3">{trader.price.isMark ? "Price shown is Phoenix's mark price" : <b className="text-warn">Mark price unavailable: showing the last trade print, which can differ from the mark.</b>} About {Math.round((now - trader.at + trader.price.ageMs) / 1000)}s old. Liquidation distance is an estimate from Phoenix's own liquidation price.</p></Card>
           </div>
           <div className="space-y-5">
-            <QuoteCard pick={pick} size={size} perp={pos.perp} ageMs={mkAge} stale={mk?.listStale} tag={<Tag kind="real">Kalshi quotes</Tag>} />
+            <QuoteCard pick={pick} size={size} perp={pos.perp} ageMs={mkAge} stale={mk?.listStale} tag={<Tag kind="real">Kalshi book · estimate</Tag>} />
             <Card title="Buying protection">
               <div role="status" className="rounded-xl bg-warn-bg p-3 text-sm text-warn"><b>Purchase is not available in this build.</b>
                 <span className="mt-1 block">Airbag does not yet have a connected transaction flow: it cannot build, sign or submit a purchase, a sale or a Phoenix deposit from this page, whatever the provider probe says.</span>

@@ -60,7 +60,7 @@ export function PositionCard({ perp, mark, liq, leverage, source, tag }: { perp:
 }
 
 const fm = (m: bigint, dp = 2) => formatUsdc(m, dp);
-export function QuoteCard({ pick, size, perp, ageMs, stale, tag }: { pick: PickResult; size: SizeResult | null; perp: Perp; ageMs: number; stale?: boolean; tag?: React.ReactNode }) {
+export function QuoteCard({ pick, size, perp, ageMs, stale, tag, mode = "live" }: { pick: PickResult; size: SizeResult | null; perp: Perp; ageMs: number; stale?: boolean; tag?: React.ReactNode; mode?: "live" | "demo" }) {
   if (!pick.ok) return (
     <Card title="Protection quote" aside={tag}>
       <p role="status" className="rounded-xl bg-warn-bg p-3 text-sm text-warn"><b>No protection offered.</b> {pick.message}</p>
@@ -73,10 +73,11 @@ export function QuoteCard({ pick, size, perp, ageMs, stale, tag }: { pick: PickR
       <p className="text-sm text-ink-2">Contract: <b className="text-ink">“SOL falls to {usd(s.strikeUsd, 0)}”</b> <span className="num text-[11px] text-ink-3">{s.ticker}</span></p>
       {!size ? <p className="mt-2 text-sm text-ink-3">Sizing…</p> : !size.ok ? <p role="status" className="mt-2 rounded-xl bg-warn-bg p-3 text-sm text-warn">{size.message}</p> : (
         <>
+          <p role="note" className="mt-2 rounded-xl bg-paper p-3 text-xs text-ink-2"><b className="text-ink">{mode === "live" ? "Estimate, not an executable quote." : "Simulated."}</b> {mode === "live" ? "Priced from Kalshi's public order book. Nothing has been bought, and a real fill could differ or be unavailable." : "Demo numbers; no real market, no real funds."}</p>
           <dl className="mt-2">
-            <Row k="Contracts" v={size.contracts.toString()} hint={`avg ask ${fm(size.avgAskMicro)}`} />
+            <Row k="Contracts" v={size.contracts.toString()} hint={`avg ask ${fm(size.avgAskMicro)} (${mode === "live" ? "from Kalshi's public book" : "simulated"})`} />
             <Row k="Premium (cost + Kalshi fee)" v={fm(size.premium)} strong hint={`${size.premiumPctOfMargin.toFixed(1)}% of your margin. Lost if SOL never gets close.`} />
-            <Row k="Executable bid today" v={s.yesBid[0] ? `${fm(s.yesBid[0].priceMicro)} × ${s.yesBid[0].qty}` : "none"} hint="Top of book. Deeper levels fill worse." />
+            <Row k={mode === "live" ? "Kalshi bid (indicative)" : "Simulated bid"} v={s.yesBid[0] ? `${fm(s.yesBid[0].priceMicro)} × ${s.yesBid[0].qty}` : "none"} hint={mode === "live" ? "Top of Kalshi's book. Not an executable fill: no purchase route is available here." : "Top of a simulated book. Deeper levels fill worse."} />
             <Row k="If sold at the alert (≈$0.85)" v={fm(size.netProceeds)} hint={size.saleDepthVerified ? "Depth at that price is observed today." : "Not verifiable today: today's bid is far below 0.85; this is an estimate."} />
             <Row k="Liquidation price" v={<><span className="text-ink-3 line-through">{usd(size.currentLiq)}</span> → <span className="text-safe">{usd(size.newLiq)}</span></>} strong />
           </dl>

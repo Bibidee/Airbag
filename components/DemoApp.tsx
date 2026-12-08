@@ -98,7 +98,7 @@ function Demo({ onReset }: { onReset: () => void }) {
         </div>
 
         <div className="space-y-5">
-          <QuoteCard pick={pick} size={size} perp={DEMO_PERP} ageMs={2000} tag={<Tag kind="demo">Demo quote</Tag>} />
+          <QuoteCard mode="demo" pick={pick} size={size} perp={DEMO_PERP} ageMs={2000} tag={<Tag kind="demo">Demo quote</Tag>} />
           {!bought && size?.ok && (
             <Card title="Step 1 · Buy protection">
               <p className="text-sm text-ink-2">In live mode this is a DFlow order you sign with your own wallet, tracked until it fills. Here it is simulated.</p>

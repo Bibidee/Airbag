@@ -13,7 +13,7 @@ export function MarketsStrip() {
         <div key={q.ticker} className="themed rounded-2xl border border-line bg-card p-5 transition-transform hover:-translate-y-0.5">
           <p className="eyebrow">SOL falls to</p><p className="h-xl num mt-1 text-4xl">${q.strikeUsd}</p>
           <p className="num mt-3 text-xs mute">bid {cents(q.yesBid[0]?.p)} · ask {cents(q.yesAsk[0]?.p)}</p></div>))}</div>}
-      <p className="mt-3 text-xs mute">Real Kalshi KXSOLMINMON order-book prices, read-only through our proxy. Quotes are indicative; buying is not enabled in the live app.</p>
+      <p className="mt-3 text-xs mute">Real Kalshi KXSOLMINMON order-book prices, read-only through our proxy. These are indicative estimates, not executable quotes: no purchase route is available, and nothing is bought or confirmed.</p>
     </div>
   );
 }
