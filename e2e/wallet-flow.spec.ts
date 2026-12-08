@@ -8,6 +8,7 @@ import { buildTraderBody } from "../lib/phoenix";
  * the sale, refusal to count unrelated wallet funds, no automatic retry, no duplicate deposit, honest failure messages).
  * They are not a Jupiter fill, a Phoenix credit, or a transaction signature.
  */
+const A = "A".repeat(43), B = "B".repeat(43), DS = "6".repeat(88);
 const OWNER = "6qmpC6JnxSQiEpGyqjhDX9JupB6amm55jBZf2iJrssuv";
 const ORDER = "11111111111111111111111111111112";
 const SIG = "5".repeat(88);
@@ -36,11 +37,13 @@ function trader(collateralUsd: number) {
 }
 const book = { ticker: "JUP:POLY-X", strikeUsd: 40, status: "open", quotedAtMs: Date.now(), executable: null, yesBid: [{ p: "150000", q: "5000" }], yesAsk: [{ p: "200000", q: "5000" }, { p: "250000", q: "5000" }] };
 
-interface Opts { saleUsdc?: string; saleJusd?: string; executeStatus?: number; ticketTtlMs?: number; effectsOk?: boolean; depositEffectsOk?: boolean; confirmDepositCredit?: boolean }
+interface Opts { orders?: Record<string, { saleUsdc: string; saleJusd: string }>; seedLedger?: Record<string, { conv: string[]; dep: string[]; at: number }>; saleUsdc?: string; saleJusd?: string; executeStatus?: number; ticketTtlMs?: number; effectsOk?: boolean; depositEffectsOk?: boolean; confirmDepositCredit?: boolean }
 async function setup(page: Page, o: Opts = {}) {
-  const calls: Record<string, any[]> = { execute: [], order: [], convert: [], deposit: [], proceeds: [] };
+  const calls: Record<string, any[]> = { execute: [], order: [], convert: [], deposit: [], reconcile: [] };
+  let lastDeposit = "0";
   let collateral = 180;
   await page.addInitScript(MOCK_WALLET);
+  if (o.seedLedger) await page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [`wicklift:ledger:v1:${OWNER}`, JSON.stringify(o.seedLedger)]);
   await page.route("**/api/phoenix/trader**", (r) => r.fulfill({ json: trader(collateral) }));
   await page.route("**/api/markets**", (r) => r.fulfill({ json: { markets: [], quotes: [], fetchedAt: Date.now() } }));
   await page.route("**/api/jupiter/markets**", (r) => r.fulfill({ json: { provider: "jupiter", tradingActive: true, listAgeMs: 0, listStale: false, markets: [{ marketId: "POLY-X", eventId: "E", eventTitle: "What price will Solana hit in December?", strikeUsd: 40, bookFetched: true, quote: book, closeTime: 1798779600 }] } }));
@@ -60,11 +63,19 @@ async function setup(page: Page, o: Opts = {}) {
     if (o.executeStatus && o.executeStatus >= 400) return r.fulfill({ status: o.executeStatus, json: { error: "failed", detail: "network error talking to Jupiter", uncertain: true } });
     return r.fulfill({ json: { result: { signature: SIG, status: "submitted" } } });
   });
-  await page.route("**/api/jupiter/proceeds**", (r) => { calls.proceeds.push(r.request().url()); return r.fulfill({ json: { usdcMicro: o.saleUsdc ?? "0", jupusdMicro: o.saleJusd ?? "9500000", sigs: ["FillSig1"], failedSigs: [], txCount: 2 } }); });
+  // Chain reconciliation is derived from the order and the signatures the ledger sends, exactly like the server route does.
+  await page.route("**/api/jupiter/reconcile", (r) => {
+    const b = r.request().postDataJSON(); calls.reconcile.push(b);
+    const sale = o.orders?.[b.order] ?? { saleUsdc: o.saleUsdc ?? "0", saleJusd: o.saleJusd ?? "9500000" };
+    const swapped = b.convSigs.length > 0 && o.effectsOk !== false, deposited = b.depSigs.length > 0 && o.depositEffectsOk !== false;
+    return r.fulfill({ json: { proceeds: { usdcMicro: sale.saleUsdc, jupusdMicro: sale.saleJusd, sigs: ["FillSig1"], failedSigs: [], txCount: 2, fillSlot: 100 },
+      convertedJupusdMicro: swapped ? sale.saleJusd : "0", convertedUsdcMicro: swapped ? "9490000" : "0", convPending: 0,
+      depositedMicro: deposited ? (lastDeposit !== "0" ? lastDeposit : sale.saleUsdc) : "0", depPending: 0, unlinkedDepositMicro: "0" } });
+  });
   // The wallet ALSO holds 50 unrelated JupUSD and 80 unrelated USDC: none of it may be converted or deposited.
   await page.route("**/api/balance**", (r) => r.fulfill({ json: { usdcMicro: "80000000", jupusdMicro: "59500000", lamports: "50000000", at: Date.now() } }));
   await page.route("**/api/jupiter/convert", (r) => { calls.convert.push(r.request().postDataJSON()); return r.fulfill({ json: { transaction: TX, quote: { inMicro: "9500000", expectedOutMicro: "9490000", minOutMicro: "9440000", slippageBps: 30 }, checks: ["quote matches"] } }); });
-  await page.route("**/api/phoenix/deposit", (r) => { calls.deposit.push(r.request().postDataJSON()); return r.fulfill({ json: { transaction: TX, checks: ["deposit only"] } }); });
+  await page.route("**/api/phoenix/deposit", (r) => { const body = r.request().postDataJSON(); calls.deposit.push(body); lastDeposit = body.amountMicro; return r.fulfill({ json: { transaction: TX, checks: ["deposit only"] } }); });
   let deposited = false; // set once the deposit transaction was built; later effects calls are about the deposit
   page.on("request", (rq) => { if (rq.url().includes("/api/phoenix/deposit")) deposited = true; });
   const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", JUSD = "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD";
@@ -98,17 +109,17 @@ test("[fixture] full workflow: buy, fill, sale, convert ONLY the sale's JupUSD, 
   expect(calls.execute.map((e) => e.ticket)).toEqual(["tkt-buy", "tkt-sell"]); // each submission carries its own operation ticket
   await page.getByRole("button", { name: "Check confirmed sale proceeds" }).click();
   await expect(page.getByTestId("proceeds")).toContainText("9.50 JupUSD");
-  expect(calls.proceeds[0]).toContain(`order=${ORDER}`); // proceeds are read for THAT order, not from a balance difference
+  expect(calls.reconcile[0].order).toBe(ORDER); // proceeds are read for THAT order, not from a balance difference
   await page.getByRole("button", { name: "Check JupUSD from this sale" }).click();
   await expect(page.getByText(/came from this sale/)).toBeVisible();
   await page.getByRole("button", { name: "Review conversion" }).click();
   await expect(page.getByRole("button", { name: "Sign swap in your wallet" })).toBeVisible();
-  expect(calls.convert[0]).toMatchObject({ jupusdMicro: "9500000", orderPubkey: ORDER }); // NOT the 59.50 JupUSD in the wallet
+  expect(calls.convert[0]).toMatchObject({ jupusdMicro: "9500000", orderPubkey: ORDER, convSigs: [] }); // NOT the 59.50 JupUSD in the wallet
   await page.getByRole("button", { name: "Sign swap in your wallet" }).click();
   await expect(page.getByText(/Confirmed on-chain/).first()).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "Review deposit" }).click();
   await expect(page.getByRole("button", { name: "Sign deposit in your wallet" })).toBeVisible();
-  expect(calls.deposit[0].amountMicro).toBe("9490000"); // the USDC the confirmed swap produced, NOT the 80 USDC already in the wallet
+  expect(calls.deposit[0].amountMicro).toBe("9490000"); expect(calls.deposit[0].orderPubkey).toBe(ORDER); expect(calls.deposit[0].convSigs).toHaveLength(1); // the swap signature is linked to the order // the USDC the confirmed swap produced, NOT the 80 USDC already in the wallet
   bump(9.49);
   await page.getByRole("button", { name: "Sign deposit in your wallet" }).click();
   await expect(page.getByText(/Rescued: Phoenix credited the margin/)).toBeVisible({ timeout: 40_000 });
@@ -197,4 +208,48 @@ test("[fixture] a deposit that confirms as FAILED on-chain is never called a res
   await page.getByRole("button", { name: "Sign deposit in your wallet" }).click();
   await expect(page.getByText(/FAILED on-chain/)).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(/Rescued:/)).toHaveCount(0);
+});
+
+async function reconnect(page: Page) {
+  await page.goto("/app");
+  await page.getByRole("button", { name: "Connect wallet" }).click();
+  await page.getByRole("button", { name: /MockWallet/ }).click();
+  await expect(page.getByText("Buy protection (Jupiter route)")).toBeVisible({ timeout: 30_000 });
+}
+
+test("[fixture] reconciliation survives a refresh: the saved order is resumed and its deposit cannot be repeated", async ({ page }) => {
+  const { calls, bump } = await setup(page, { saleUsdc: "12000000", saleJusd: "0" });
+  await connect(page);
+  await buyAndSell(page);
+  await page.getByRole("button", { name: "Check confirmed sale proceeds" }).click();
+  await page.getByRole("button", { name: "Review deposit" }).click();
+  await expect(page.getByRole("button", { name: "Sign deposit in your wallet" })).toBeVisible();
+  bump(12);
+  await page.getByRole("button", { name: "Sign deposit in your wallet" }).click();
+  await expect(page.getByText(/Rescued: Phoenix credited the margin/)).toBeVisible({ timeout: 40_000 });
+  await page.reload();
+  await reconnect(page);
+  await page.getByRole("button", { name: /Resume sale order/ }).click();
+  await expect(page.getByTestId("sale-order")).toBeVisible();
+  await expect(page.getByText(/Wicklift will deposit at most/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Review deposit" })).toBeDisabled(); // already deposited: nothing left to deposit
+  const last = calls.reconcile[calls.reconcile.length - 1];
+  expect(last.depSigs).toHaveLength(1); // the ledger carried the deposit signature across the refresh
+});
+
+test("[fixture] different sale orders never share proceeds or deposits", async ({ page }) => {
+  const { calls } = await setup(page, {
+    orders: { [A]: { saleUsdc: "12000000", saleJusd: "0" }, [B]: { saleUsdc: "8000000", saleJusd: "0" } },
+    seedLedger: { [A]: { conv: [], dep: [DS], at: 2 }, [B]: { conv: [], dep: [], at: 1 } },
+  });
+  await reconnect(page);
+  await page.getByRole("button", { name: `Resume sale order ${A.slice(0, 6)}…${A.slice(-4)}` }).click();
+  await expect(page.getByRole("button", { name: "Review deposit" })).toBeDisabled(); // A is fully deposited
+  await page.reload(); await reconnect(page);
+  await page.getByRole("button", { name: `Resume sale order ${B.slice(0, 6)}…${B.slice(-4)}` }).click();
+  await expect(page.getByRole("button", { name: "Review deposit" })).toBeEnabled(); // B is untouched by A's deposit
+  await page.getByRole("button", { name: "Review deposit" }).click();
+  await expect(page.getByRole("button", { name: "Sign deposit in your wallet" })).toBeVisible();
+  expect(calls.deposit[0]).toMatchObject({ orderPubkey: B, amountMicro: "8000000", depSigs: [] });
+  expect(calls.deposit[0].knownLinked).toContain(DS); // A's deposit is known, but is not counted against B
 });

@@ -91,7 +91,7 @@ export default function Planner() {
                 </table>
               </div>
             )}
-            <p className="mt-3 text-xs text-ink-3">* If sold at {Math.round(ASSUMED_SALE_PRICE * 100)}¢ per contract after a touch (an assumption, not a promise; the sale fee is already subtracted; the last column is what today's bids would pay if you sold right now, which is far below the post-touch assumption). Settlement is Binance SOL/USDT 1-minute lows, not Phoenix&apos;s mark. Minimum order $5. Fees are estimates; the real fee comes with the built order.</p>
+            <p className="mt-3 text-xs text-ink-3">* If sold at {Math.round(ASSUMED_SALE_PRICE * 100)}¢ per contract after a touch (an assumption, not a promise; the sale fee is already subtracted; the last column is what today's bids would pay if you sold right now, which is far below the post-touch assumption). Settlement is Binance SOL/USDT 1-minute lows, not Phoenix&apos;s mark. Liquidity assumptions: the rescue column assumes a buyer exists for ALL your contracts at that price after a touch; nothing guarantees it, and a thin book can fill only part of the sale or fill it lower. Today's bids are shown beside it. Minimum order $5. Fees are estimates; the real fee comes with the built order.</p>
           </Card>
 
           {gap && (

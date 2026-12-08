@@ -4,6 +4,7 @@ import { pickStrike, sizeCover, type StrikeQuote } from "@/lib/wicklift";
 import { formatUsdc, microFromNumber } from "@/lib/money";
 import { useWallet } from "./WalletProvider";
 import { convertible, depositable } from "@/lib/proceeds";
+import { addSig, ensureOrder, ledgerKey, linkedSigs, ordersNewestFirst, parseLedger, type Ledger } from "@/lib/ledger";
 import { assess } from "@/lib/monitor";
 import { Card, Row, Tag, usd } from "./WickliftParts";
 
@@ -73,10 +74,18 @@ export default function LiveProtect({ pos, mark, onRefresh }: { pos: Pos; mark: 
   const loadPositions = useCallback(async () => { if (!acct) return; try { const j = await api(`/api/jupiter/status?owner=${acct.address}`); const arr = j.positions?.data ?? j.positions ?? []; setPositions(Array.isArray(arr) ? arr : []); setPerr(null); } catch (e) { setPerr((e as Error).message); } }, [acct]);
   useEffect(() => { if (canSign) loadPositions(); }, [canSign, loadPositions, buy.status]);
   const mine = useMemo(() => (positions ?? []).filter((p) => (jm?.markets ?? []).some((m: any) => m.marketId === p.marketId) && p.isYes !== false), [positions, jm]);
-  type Proceeds = { usdc: bigint; jusd: bigint; sigs: string[]; txCount: number };
+  
   const [sell, setSell] = useState<{ phase: Phase; built?: any; err?: string; status?: string; before?: bigint; received?: bigint | null }>({ phase: "idle" });
-  const [proceeds, setProceeds] = useState<Proceeds | null>(null); const [perr2, setPerr2] = useState<string | null>(null);
-  const orderPk: string | null = sell.built?.order?.orderPubkey ?? null;
+  const [rec, setRec] = useState<any>(null); const [perr2, setPerr2] = useState<string | null>(null);
+  const [ledger, setLedger] = useState<Ledger>({}); const [orderPk, setOrderPk] = useState<string | null>(null);
+  const addr = acct?.address ?? null;
+  useEffect(() => { if (!addr) { setLedger({}); return; } try { setLedger(parseLedger(localStorage.getItem(ledgerKey(addr)))); } catch { /* storage optional */ } setOrderPk(null); setRec(null); }, [addr]);
+  const saveLedger = (l: Ledger) => { setLedger(l); if (addr) try { localStorage.setItem(ledgerKey(addr), JSON.stringify(l)); } catch { /* storage optional */ } };
+  const resumable = ordersNewestFirst(ledger);
+  const proceeds = rec ? { usdc: BigInt(rec.proceeds.usdcMicro), jusd: BigInt(rec.proceeds.jupusdMicro), sigs: rec.proceeds.sigs as string[] } : null;
+  const convertedJusd = rec ? BigInt(rec.convertedJupusdMicro) : 0n, convertedUsdc = rec ? BigInt(rec.convertedUsdcMicro) : 0n;
+  const deposited = rec ? BigInt(rec.depositedMicro) + BigInt(rec.unlinkedDepositMicro) : 0n; const pendingTx = !!rec && (rec.convPending > 0 || rec.depPending > 0);
+  const bind = (l: Ledger = ledger, o: string | null = orderPk) => ({ orderPubkey: o, convSigs: o ? l[o]?.conv ?? [] : [], depSigs: o ? l[o]?.dep ?? [] : [], knownLinked: linkedSigs(l) });
   const balance = async () => BigInt((await api(`/api/balance?owner=${acct!.address}`)).usdcMicro);
   async function buildSell(pk: string) {
     setSell({ phase: "building" });
@@ -89,33 +98,31 @@ export default function LiveProtect({ pos, mark, onRefresh }: { pos: Pos; mark: 
     setSell({ phase: "signing", built, before });
     let signed: string; try { signed = await signTransaction(built.transaction); } catch (e) { setSell({ phase: "failed", built, before, err: /reject|denied|cancel/i.test((e as Error).message) ? "You declined in your wallet. Nothing was sent." : (e as Error).message }); return; }
     setSell({ phase: "submitting", built, before });
-    try { await api("/api/jupiter/execute", { signedTransaction: signed, context: built.execution?.context ?? built.execution, ticket: built.ticket }); setSell({ phase: "submitted", built, before, status: "submitted", received: null });
+    try { await api("/api/jupiter/execute", { signedTransaction: signed, context: built.execution?.context ?? built.execution, ticket: built.ticket }); setSell({ phase: "submitted", built, before, status: "submitted", received: null }); { const o = built.order.orderPubkey as string; saveLedger(ensureOrder(ledger, o)); setOrderPk(o); setRec(null); }
       void poll(built.order.orderPubkey, (s) => setSell((b) => ({ ...b, status: s }))); }
     catch (e) { setSell({ phase: "failed", built, before, err: `${(e as Error).message}${(e as any).uncertain ? " The result is UNCERTAIN: check your wallet before doing anything else." : ""}` }); }
   }
   /** Proceeds = effects of confirmed transactions that touch THIS sale order, not a wallet-balance difference. */
-  async function measure() {
-    if (!orderPk) return; setPerr2(null);
-    try { const j = await api(`/api/jupiter/proceeds?owner=${acct!.address}&order=${orderPk}`); setProceeds({ usdc: BigInt(j.usdcMicro), jusd: BigInt(j.jupusdMicro), sigs: j.sigs ?? [], txCount: j.txCount ?? 0 }); }
-    catch (e) { setPerr2((e as Error).message); }
+  async function refreshRec(order: string | null = orderPk, l: Ledger = ledger) {
+    if (!order || !addr) return; setPerr2(null);
+    try { setRec(await api("/api/jupiter/reconcile", { owner: addr, order, ...bind(l, order) })); } catch (e) { setPerr2((e as Error).message); }
   }
-
+  const measure = () => refreshRec();
+  function resume(o: string) { setOrderPk(o); void refreshRec(o, ledger); }
   // ---- 2b. convert JupUSD proceeds to USDC (only if the sale paid JupUSD)
   const [walletJusd, setWalletJusd] = useState<bigint | null>(null);
-  const [convertedJusd, setConvertedJusd] = useState(0n), [convertedUsdc, setConvertedUsdc] = useState(0n);
   const jusd = proceeds && walletJusd !== null ? convertible({ saleJupusdMicro: proceeds.jusd, alreadyConvertedMicro: convertedJusd, walletJupusdMicro: walletJusd }) : null;
   const [conv, setConv] = useState<{ phase: Phase; built?: any; err?: string; before?: bigint; sig?: string; eff?: Eff }>({ phase: "idle" });
   const balances = async () => { const j = await api(`/api/balance?owner=${acct!.address}`); return { usdc: BigInt(j.usdcMicro), jusd: BigInt(j.jupusdMicro ?? "0") }; };
   async function checkJusd() { try { await measure(); const b = await balances(); setWalletJusd(b.jusd); } catch (e) { setConv({ phase: "failed", err: (e as Error).message }); } }
   async function buildConv() {
     if (!jusd || jusd <= 0n) return; setConv({ phase: "building" });
-    try { const b = await balances(); const built = await api("/api/jupiter/convert", { owner: acct!.address, jupusdMicro: jusd.toString(), orderPubkey: orderPk }); setConv({ phase: "review", built, before: b.usdc }); }
+    try { const b = await balances(); const built = await api("/api/jupiter/convert", { owner: acct!.address, jupusdMicro: jusd.toString(), ...bind() }); setConv({ phase: "review", built, before: b.usdc }); }
     catch (e) { setConv({ phase: "failed", err: (e as Error).message }); }
   }
   async function signConv() {
     const { built, before } = conv; if (!built) return; setConv({ phase: "signing", built, before });
-    try { const sig = await signAndSend(built.transaction); setConv({ phase: "submitted", built, before, sig }); const eff = await confirmEffects(sig, acct!.address); setConv((c) => ({ ...c, eff }));
-      if (eff.confirmed && eff.ok) { const u = BigInt(eff.tokenDeltaMicro?.[USDC_MINT] ?? "0"), j = BigInt(eff.tokenDeltaMicro?.[JUPUSD_MINT] ?? "0"); if (u > 0n) setConvertedUsdc((x) => x + u); if (j < 0n) setConvertedJusd((x) => x - j); } }
+    try { const sig = await signAndSend(built.transaction); setConv({ phase: "submitted", built, before, sig }); const l2 = orderPk ? addSig(ledger, orderPk, "conv", sig) : ledger; saveLedger(l2); const eff = await confirmEffects(sig, acct!.address); setConv((c) => ({ ...c, eff })); await refreshRec(orderPk, l2); }
     catch (e) { setConv({ phase: "failed", built, before, err: /reject|denied|cancel/i.test((e as Error).message) ? "You declined in your wallet. Nothing was sent." : `${(e as Error).message} The result may be UNCERTAIN: check your wallet before doing anything else. Wicklift will not resubmit automatically.` }); }
   }
 
@@ -129,20 +136,17 @@ export default function LiveProtect({ pos, mark, onRefresh }: { pos: Pos; mark: 
   const saleUsdc = proceeds ? proceeds.usdc : null;
   const received = saleUsdc === null ? null : saleUsdc + convertedUsdc; // attributable only: sale USDC + USDC from the authorized conversion
   const [cap, setCap] = useState<string>("");
-  const depKey = orderPk ? `wicklift:deposited:${orderPk}` : null;
-  const [deposited, setDeposited] = useState(0n);
-  useEffect(() => { if (!depKey) return; try { const v = sessionStorage.getItem(depKey); if (v && /^\d+$/.test(v)) setDeposited(BigInt(v)); } catch { /* optional */ } }, [depKey]);
   const depositMicro = useMemo(() => { if (saleUsdc === null) return null; const c = cap && Number(cap) > 0 ? microFromNumber(Number(cap)) : null; const d = depositable({ saleUsdcMicro: saleUsdc, convertedUsdcMicro: convertedUsdc, alreadyDepositedMicro: deposited, capMicro: c }); return d > 0n ? d : null; }, [saleUsdc, convertedUsdc, deposited, cap]);
   const [dep, setDep] = useState<{ phase: Phase; built?: any; err?: string; sig?: string; before?: bigint; amount?: bigint; eff?: Eff; uncertain?: boolean }>({ phase: "idle" });
   async function buildDep() {
     if (!depositMicro) return; setDep({ phase: "building" });
-    try { const built = await api("/api/phoenix/deposit", { authority: acct!.address, amountMicro: depositMicro.toString(), subaccountIndex: pos.subaccountIndex }); setDep({ phase: "review", built, amount: depositMicro, before: BigInt(pos.collateralMicro) }); }
+    try { const built = await api("/api/phoenix/deposit", { authority: acct!.address, amountMicro: depositMicro.toString(), subaccountIndex: pos.subaccountIndex, ...bind() }); setDep({ phase: "review", built, amount: depositMicro, before: BigInt(pos.collateralMicro) }); }
     catch (e) { setDep({ phase: "failed", err: (e as Error).message }); }
   }
   async function signDep() {
     const { built, amount, before } = dep; if (!built) return; setDep({ phase: "signing", built, amount, before });
-    try { const sig = await signAndSend(built.transaction); setDep({ phase: "submitted", built, amount, before, sig }); if (amount) { const nd = deposited + amount; setDeposited(nd); if (depKey) try { sessionStorage.setItem(depKey, nd.toString()); } catch { /* optional */ } }
-      void confirmEffects(sig, acct!.address).then((eff) => { setDep((d) => ({ ...d, eff })); if (eff.confirmed && !eff.ok && amount) { setDeposited((x) => x - amount); if (depKey) try { sessionStorage.setItem(depKey, (deposited).toString()); } catch { /* optional */ } } }); for (let i = 0; i < 8; i++) { await new Promise((r) => setTimeout(r, 4000)); onRefresh(); } }
+    try { const sig = await signAndSend(built.transaction); setDep({ phase: "submitted", built, amount, before, sig }); const l2 = orderPk ? addSig(ledger, orderPk, "dep", sig) : ledger; saveLedger(l2);
+      void confirmEffects(sig, acct!.address).then((eff) => { setDep((d) => ({ ...d, eff })); void refreshRec(orderPk, l2); }); for (let i = 0; i < 8; i++) { await new Promise((r) => setTimeout(r, 4000)); onRefresh(); } }
     catch (e) { const declined = /reject|denied|cancel/i.test((e as Error).message); setDep({ phase: "failed", built, amount, before, uncertain: !declined, err: declined ? "You declined in your wallet. Nothing was sent." : `${(e as Error).message} The result may be UNCERTAIN: check your wallet and Phoenix before doing anything else. Wicklift will not resubmit automatically.` }); }
   }
   const credited = dep.phase === "submitted" && dep.eff?.ok === true && dep.before !== undefined && dep.amount !== undefined && BigInt(pos.collateralMicro) >= dep.before + dep.amount;
@@ -196,6 +200,10 @@ export default function LiveProtect({ pos, mark, onRefresh }: { pos: Pos; mark: 
               {sell.phase === "signing" && <p aria-busy="true">Waiting for your wallet…</p>}
               {sell.phase === "submitting" && <p aria-busy="true">Submitting to Jupiter…</p>}
               {sell.phase === "submitted" && (<div className="space-y-2"><p role="status" className="rounded-lg bg-paper-2 p-2">Sale status: <b>{sell.status}</b>.</p>
+</div>)}
+            </div>)}
+            {orderPk && (<div className="mt-3 space-y-2 rounded-xl border border-line p-3 text-sm" data-testid="sale-order">
+              <p className="text-xs text-ink-3">Sale order <span className="num">{short(orderPk)}</span>. Everything below is read from confirmed chain data for this order, so it survives a refresh and cannot be confused with other sales.</p>
                 <button className="btn w-full rounded-full border-2 border-line px-4 py-2 font-semibold" onClick={measure}>Check confirmed sale proceeds</button>
                 {perr2 && <p role="alert" className="text-sm text-danger">Could not read the sale from chain: {perr2}</p>}
                 {proceeds && <p role="status" data-testid="proceeds" className={`rounded-lg p-2 ${proceeds.usdc > 0n || proceeds.jusd > 0n ? "bg-safe-bg text-safe" : "bg-warn-bg text-warn"}`}>{proceeds.usdc > 0n || proceeds.jusd > 0n ? `Confirmed from ${proceeds.sigs.length} on-chain transaction(s) on this sale order: ${fm(proceeds.usdc)} USDC${proceeds.jusd > 0n ? ` + ${fm(proceeds.jusd)} JupUSD` : ""}. Other money in your wallet is not counted.` : "No proceeds are confirmed on this sale order yet. The keeper fills sales asynchronously; check again shortly. Nothing is deposited until proceeds are confirmed."}</p>}
@@ -204,7 +212,7 @@ export default function LiveProtect({ pos, mark, onRefresh }: { pos: Pos; mark: 
                   {jusd !== null && jusd <= 0n && conv.phase === "idle" && <p className="rounded-lg bg-paper-2 p-2 text-xs">No unconverted JupUSD from this sale.</p>}
                   {((jusd !== null && jusd > 0n) || conv.phase === "submitted") && (<div className="space-y-2 rounded-lg bg-paper-2 p-2 text-sm">
                     {conv.phase !== "submitted" && <p>{fm(jusd ?? 0n)} JupUSD came from this sale. Convert exactly that amount to USDC with a separate swap you sign (slippage limit 0.3%). Other JupUSD in your wallet is not touched.</p>}
-                    {(conv.phase === "idle" || conv.phase === "failed") && <button className={`${btn} bg-signal text-on-signal`} onClick={buildConv}>Review conversion</button>}
+                    {(conv.phase === "idle" || conv.phase === "failed") && <button className={`${btn} bg-signal text-on-signal`} disabled={pendingTx} onClick={buildConv}>Review conversion</button>}
                     {conv.phase === "building" && <p aria-busy="true">Building and checking the swap…</p>}
                     {conv.built && ["review", "signing", "submitted"].includes(conv.phase) && (<div className="space-y-2">
                       <p className="text-xs text-ink-3">Expected {fm(BigInt(conv.built.quote.expectedOutMicro))} USDC, at least {fm(BigInt(conv.built.quote.minOutMicro))}. A quote is not a fill.</p>
@@ -216,16 +224,19 @@ export default function LiveProtect({ pos, mark, onRefresh }: { pos: Pos; mark: 
                     {conv.phase === "failed" && conv.err && <p role="alert" className="text-danger">{conv.err}</p>}
                   </div>)}
                 </div>)}
-</div>)}
+
             </div>)}
+            {!orderPk && resumable.length > 0 && (<div className="mt-3 space-y-1 text-sm"><p className="text-xs text-ink-3">Earlier sale orders from this wallet (saved in this browser):</p>{resumable.map((o) => (<button key={o} className="btn w-full rounded-full border-2 border-line px-3 py-1.5 text-left font-semibold" onClick={() => resume(o)}>Resume sale order {short(o)}</button>))}</div>)}
             {sell.phase === "failed" && sell.err && <p role="alert" className="mt-2 rounded-lg bg-danger-bg p-2 text-sm text-danger">{sell.err}</p>}
           </Step>
           <Step n={3} title="Deposit the USDC into Phoenix margin">
             {!received || received <= 0n || (depositMicro === null && deposited === 0n) ? <p className="text-sm text-ink-3">Available after step 2 shows confirmed USDC from your sale.</p> : (<div className="space-y-2">
+              {pendingTx && <p role="status" className="rounded-lg bg-warn-bg p-2 text-sm text-warn">An earlier swap or deposit for this sale is not confirmed on-chain yet. Wait for it; do not build another.</p>}
+              {rec && BigInt(rec.unlinkedDepositMicro) > 0n && <p role="status" className="text-xs text-ink-3">{fm(BigInt(rec.unlinkedDepositMicro))} USDC was deposited to Phoenix after this sale from outside this browser's record; it is counted against this sale.</p>}
               <p className="text-sm">Wicklift will deposit at most <b>{fm(depositMicro ?? 0n)}</b> (confirmed proceeds from this sale, not yet deposited, and at most your cap).</p>
               <label className="block text-xs text-ink-3">Your cap in USDC (optional)<input inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} placeholder={fm(depositMicro ?? 0n)} className="num mt-1 w-full rounded-lg border border-line bg-paper px-3 py-2 text-base text-ink" /></label>
               {dep.phase === "failed" && dep.uncertain && <button className="btn w-full rounded-full border-2 border-line px-4 py-2 font-semibold" onClick={() => setDep((d) => ({ ...d, uncertain: false }))}>I checked my wallet and Phoenix: the deposit was NOT sent</button>}
-              {(dep.phase === "idle" || (dep.phase === "failed" && !dep.uncertain)) && <button className={`${btn} bg-signal text-on-signal`} disabled={!depositMicro} onClick={buildDep}>Review deposit</button>}
+              {(dep.phase === "idle" || (dep.phase === "failed" && !dep.uncertain)) && <button className={`${btn} bg-signal text-on-signal`} disabled={!depositMicro || pendingTx} onClick={buildDep}>Review deposit</button>}
               {dep.phase === "building" && <p className="text-sm text-ink-3" aria-busy="true">Building and checking the deposit…</p>}
               {dep.built && ["review", "signing", "submitted"].includes(dep.phase) && (<div className="space-y-2 text-sm">
                 <ul className="list-disc space-y-0.5 pl-5 text-xs text-ink-3">{dep.built.checks.map((c: string) => <li key={c}>{c}</li>)}</ul>

@@ -8,6 +8,9 @@ import { guardBase64Transaction } from "@/lib/tx-guard";
 import { latestBlockhash, simulateUserEffect, tokenBalance } from "@/lib/simulate";
 import { tokenAccountsByMint } from "@/lib/simulate-accounts";
 import { ipOf, isPubkey, limit } from "@/lib/server";
+import { reconcileOrder } from "@/lib/proceeds-server";
+import { bindingFrom } from "@/lib/binding";
+import { depositable } from "@/lib/proceeds";
 export const dynamic = "force-dynamic";
 
 /**
@@ -23,7 +26,13 @@ export async function POST(req: Request) {
   const sub = Number(b?.subaccountIndex);
   if (!isPubkey(b?.authority) || !/^[1-9]\d{0,11}$/.test(String(b?.amountMicro)) || !Number.isInteger(sub) || sub < 0 || sub > 8) return NextResponse.json({ error: "bad_request" }, { status: 400 });
   const amount = BigInt(b.amountMicro);
+  if (!isPubkey(b?.orderPubkey)) return NextResponse.json({ error: "bad_request", detail: "orderPubkey (the sale this deposit comes from) is required." }, { status: 400 });
   try {
+    // Bind the deposit to the sale: at most confirmed sale USDC + USDC from its confirmed swaps, minus deposits already made (ledger-linked or not).
+    const bd = bindingFrom(b); const rec = await reconcileOrder(b.authority, b.orderPubkey, bd.convSigs, bd.depSigs, bd.knownLinked);
+    if (rec.depPending > 0 || rec.convPending > 0) return NextResponse.json({ error: "pending", detail: "An earlier swap or deposit for this sale is not confirmed yet. Wait for it; do not build another." }, { status: 409 });
+    const avail = depositable({ saleUsdcMicro: BigInt(rec.proceeds.usdcMicro), convertedUsdcMicro: BigInt(rec.convertedUsdcMicro), alreadyDepositedMicro: BigInt(rec.depositedMicro) + BigInt(rec.unlinkedDepositMicro), capMicro: null });
+    if (amount > avail) return NextResponse.json({ error: "not_sale_proceeds", detail: `Only ${avail} micro-USDC of confirmed, not-yet-deposited proceeds from this sale is available.` }, { status: 422 });
     const client: any = await phoenixClient();
     const have = await tokenBalance((await tokenAccountsByMint(b.authority, [USDC_MINT]))[0].account);
     if (have < amount) return NextResponse.json({ error: "insufficient_usdc", detail: `Wallet holds ${have} micro-USDC, less than the ${amount} requested.` }, { status: 422 });

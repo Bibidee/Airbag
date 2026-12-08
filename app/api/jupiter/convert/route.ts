@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { buildSwap, quoteJupusdToUsdc, SwapError } from "@/lib/jupiter-swap";
 import { guardJupiterSwap } from "@/lib/jupiter-guard";
 import { ipOf, isPubkey, limit } from "@/lib/server";
-import { orderProceeds } from "@/lib/proceeds-server";
+import { reconcileOrder } from "@/lib/proceeds-server";
+import { bindingFrom } from "@/lib/binding";
 export const dynamic = "force-dynamic";
 
 const CAP = BigInt(process.env.JUPITER_ORDER_CAP_USDC_MICRO ?? "100000000");
@@ -16,8 +17,10 @@ export async function POST(req: Request) {
   const amt = BigInt(b.jupusdMicro);
   if (amt <= 0n || amt > CAP) return bad("above_cap", 422, { detail: "Amount is zero or above the per-order cap." });
   try {
-    const attributable = BigInt((await orderProceeds(b.owner, b.orderPubkey)).jupusdMicro);
-    if (amt > attributable) return bad("not_sale_proceeds", 422, { detail: "Only JupUSD delivered by your confirmed sale can be converted here." });
+    const bd = bindingFrom(b); const rec = await reconcileOrder(b.owner, b.orderPubkey, bd.convSigs, bd.depSigs, bd.knownLinked);
+    if (rec.convPending > 0) return bad("pending_swap", 409, { detail: "An earlier swap for this sale is not confirmed yet. Wait for it; do not build another." });
+    const left = BigInt(rec.proceeds.jupusdMicro) - BigInt(rec.convertedJupusdMicro);
+    if (amt > left) return bad("not_sale_proceeds", 422, { detail: "Only JupUSD delivered by your confirmed sale, not already converted, can be converted here." });
     const q = await quoteJupusdToUsdc(amt);
     const tx = await buildSwap(q, b.owner);
     await guardJupiterSwap(tx, b.owner, amt, BigInt(q.otherAmountThreshold));

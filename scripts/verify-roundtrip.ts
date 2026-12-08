@@ -1,42 +1,55 @@
 /**
  * Verifies a REAL mainnet round trip after the owner has done it with their own wallet. Reads chain data only; signs and sends nothing.
- * Writes docs/evidence/mainnet-roundtrip.json ONLY if every supplied transaction is confirmed and successful. Signatures are never
- * printed or written unless they are confirmed on-chain.
+ * Requires the LINKED set: purchase tx + purchase order, sale tx + sale order, the JupUSD→USDC swap tx when the sale paid JupUSD, and the
+ * Phoenix deposit tx. Validation rules live in lib/roundtrip.ts (unit-tested). docs/evidence/mainnet-roundtrip.json is written ONLY if
+ * every rule passes; signatures are never printed or written otherwise.
  *
  *   NODE_OPTIONS=--conditions=react-server HELIUS_API_KEY=... npx tsx scripts/verify-roundtrip.ts \
- *     --owner <wallet> --buy <sig> --order <sale order pubkey> [--sale <sig>] [--swap <sig>] --deposit <sig> \
- *     --collateral-before <usd> [--base https://the-wicklift.vercel.app]
+ *     --owner <wallet> --buy <sig> --buy-order <order pubkey> --sale <sig> --sale-order <order pubkey> [--swap <sig>] --deposit <sig> \
+ *     --collateral-before <usd> [--liq-before <usd>] [--base https://the-wicklift.vercel.app]
  */
 import { writeFileSync, mkdirSync } from "node:fs";
 import { txEffect, orderProceeds } from "../lib/proceeds-server";
-import { USDC_MINT } from "../lib/phoenix";
-import { JUPUSD_MINT } from "../lib/jupiter-guard";
+import { USDC_MINT, PROGRAMS } from "../lib/phoenix";
+import { JUPUSD_MINT, JUP_PREDICTION } from "../lib/jupiter-guard";
+import { JUP_BASE } from "../lib/jupiter";
+import { validateRoundTrip, type RoundTripFacts, type StepFacts } from "../lib/roundtrip";
 
 const arg = (k: string) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : undefined; };
 const need = (k: string) => { const v = arg(k); if (!v) { console.error(`missing --${k}`); process.exit(2); } return v!; };
-const owner = need("owner"), order = need("order"), dep = need("deposit"), before = Number(need("collateral-before"));
-const base = arg("base") ?? "https://the-wicklift.vercel.app";
-const steps: [string, string | undefined][] = [["buy", arg("buy")], ["sale", arg("sale")], ["swap", arg("swap")], ["deposit", dep]];
-const problems: string[] = []; const out: any = { label: "MAINNET · owner-authorized round trip · verified from chain data by scripts/verify-roundtrip.ts", owner, verifiedAt: new Date().toISOString(), transactions: {} };
+const owner = need("owner"), buyOrder = need("buy-order"), saleOrder = need("sale-order"), before = Number(need("collateral-before"));
+const liqBefore = arg("liq-before") ? Number(arg("liq-before")) : undefined, base = arg("base") ?? "https://the-wicklift.vercel.app";
+
+async function step(sig: string | undefined, name: string, problems: string[]): Promise<StepFacts | undefined> {
+  if (!sig) return undefined;
+  const e = await txEffect(sig, owner);
+  if (!e) { problems.push(`${name}: not confirmed on chain`); return undefined; }
+  return { sig, ok: e.ok, slot: e.slot, usdcMicro: BigInt(e.tokenDeltaMicro[USDC_MINT] ?? "0"), jupusdMicro: BigInt(e.tokenDeltaMicro[JUPUSD_MINT] ?? "0"), programs: e.keys };
+}
+async function orderStatus(order: string) {
+  const r = await fetch(`${JUP_BASE}/orders/status/${order}`, { headers: process.env.JUPITER_API_KEY ? { "x-api-key": process.env.JUPITER_API_KEY } : {} });
+  const j: any = await r.json().catch(() => ({})); const d = j?.data ?? j?.order ?? j;
+  return { status: String(d?.status ?? "unknown"), marketId: typeof d?.marketId === "string" ? d.marketId : undefined };
+}
 
 (async () => {
-  for (const [name, sig] of steps) {
-    if (!sig) continue;
-    const e = await txEffect(sig, owner);
-    if (!e) { problems.push(`${name}: not confirmed on chain`); continue; }
-    if (!e.ok) { problems.push(`${name}: confirmed but FAILED`); continue; }
-    out.transactions[name] = { signature: sig, slot: e.slot, explorer: `https://solscan.io/tx/${sig}`, usdcDeltaMicro: e.tokenDeltaMicro[USDC_MINT] ?? "0", jupusdDeltaMicro: e.tokenDeltaMicro[JUPUSD_MINT] ?? "0", lamportsDelta: e.lamportsDelta };
-  }
-  const p = await orderProceeds(owner, order); out.saleOrderProceeds = { order, usdcMicro: p.usdcMicro, jupusdMicro: p.jupusdMicro, confirmedTxs: p.sigs.length, failedTxs: p.failedSigs.length };
-  if (BigInt(p.usdcMicro) + BigInt(p.jupusdMicro) <= 0n) problems.push("no confirmed proceeds on the sale order");
-  const dUsdc = BigInt(out.transactions.deposit?.usdcDeltaMicro ?? "0");
-  if (dUsdc >= 0n) problems.push("deposit transaction did not reduce wallet USDC");
-  const attributable = BigInt(p.usdcMicro) + BigInt(out.transactions.swap?.usdcDeltaMicro ?? "0");
-  if (-dUsdc > attributable) problems.push(`deposit (${-dUsdc}) exceeds proceeds attributable to the sale (${attributable})`);
-  const t: any = await (await fetch(`${base}/api/phoenix/trader?authority=${owner}`)).json();
-  const pos = t?.result?.position; if (!pos) problems.push("Phoenix position not readable or no longer open");
-  else { out.phoenix = { collateralBeforeUsd: before, collateralAfterUsd: pos.collateralUsdc, liqPriceUsd: pos.liqPrice, liqSource: pos.liqSource, positionOpen: true }; if (!(pos.collateralUsdc >= before + Number(-dUsdc) / 1e6 - 0.01)) problems.push("Phoenix collateral did not rise by the deposited amount"); }
-  if (problems.length) { console.error("NOT VERIFIED:\n - " + problems.join("\n - ")); process.exit(1); }
+  const problems: string[] = [];
+  const buy = await step(arg("buy"), "buy", problems), sale = await step(arg("sale"), "sale", problems), swap = await step(arg("swap"), "swap", problems), deposit = await step(arg("deposit"), "deposit", problems);
+  const bo = await orderProceeds(owner, buyOrder), so = await orderProceeds(owner, saleOrder);
+  const [bs, ss] = [await orderStatus(buyOrder), await orderStatus(saleOrder)];
+  const t: any = await (await fetch(`${base}/api/phoenix/trader?authority=${owner}`)).json().catch(() => ({})); const pos = t?.result?.position;
+  const facts: RoundTripFacts = {
+    jupPrediction: JUP_PREDICTION, phoenix: PROGRAMS.phoenix, ember: PROGRAMS.ember, buy, sale, swap, deposit,
+    buyOrder: { ...bs, confirmedTxs: bo.txCount - bo.failedSigs.length, fillSlot: bo.fillSlot },
+    saleOrder: { ...ss, usdcMicro: BigInt(so.usdcMicro), jupusdMicro: BigInt(so.jupusdMicro), fillSlot: so.fillSlot, failedTxs: so.failedSigs.length },
+    phoenix_: { collateralBeforeUsd: before, collateralAfterUsd: pos ? pos.collateralUsdc : null, liqBeforeUsd: liqBefore, liqAfterUsd: pos ? pos.liqPrice : null, positionOpen: !!pos },
+  };
+  const v = validateRoundTrip(facts); problems.push(...v.problems);
+  if (problems.length) { console.error("NOT VERIFIED:\n - " + [...new Set(problems)].join("\n - ")); process.exit(1); }
+  const tx = (n: string, s?: StepFacts) => s && { signature: s.sig, slot: s.slot, explorer: `https://solscan.io/tx/${s.sig}`, usdcDeltaMicro: s.usdcMicro.toString(), jupusdDeltaMicro: s.jupusdMicro.toString() };
+  const out = { label: "MAINNET · owner-authorized round trip · verified from chain data by scripts/verify-roundtrip.ts", owner, verifiedAt: new Date().toISOString(),
+    buy: tx("buy", buy), buyOrder: { order: buyOrder, status: bs.status }, sale: tx("sale", sale), saleOrder: { order: saleOrder, status: ss.status, usdcMicro: so.usdcMicro, jupusdMicro: so.jupusdMicro },
+    swap: tx("swap", swap), deposit: tx("deposit", deposit), marketLinked: v.marketLinked, phoenix: facts.phoenix_ };
   mkdirSync("docs/evidence", { recursive: true }); writeFileSync("docs/evidence/mainnet-roundtrip.json", JSON.stringify(out, null, 2));
-  console.log("verified; wrote docs/evidence/mainnet-roundtrip.json");
+  console.log("verified; wrote docs/evidence/mainnet-roundtrip.json" + (v.marketLinked ? "" : " (note: market ids were not both available, so the market link is unconfirmed)"));
 })().catch((e) => { console.error("error:", e.message); process.exit(1); });

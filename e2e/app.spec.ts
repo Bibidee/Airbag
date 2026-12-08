@@ -110,7 +110,7 @@ test("[fixture] eligible Phoenix position renders: position, liquidation, gauge,
   await expect(page.getByText("Phoenix's own liquidation price", { exact: true })).toBeVisible();
   await expect(page.getByText("Price shown is Phoenix's mark price")).toBeVisible();
   await expect(page.getByText("Buy protection (Jupiter route)")).toBeVisible();
-  await expect(page.getByText("has not yet been run with real funds")).toBeVisible();
+  await expect(page.getByText("This flow has not yet been run with real funds.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Sign purchase|Review order|Sign sale|Sign deposit/ })).toHaveCount(0);
   await expect(page.getByText("not eligible for V1")).toHaveCount(0);
   await expect(page.getByText("Phoenix is unavailable")).toHaveCount(0);
