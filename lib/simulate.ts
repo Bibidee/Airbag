@@ -7,9 +7,8 @@ const rpc = async (method: string, params: unknown[]) => {
 
 export interface Balances { lamports: bigint; tokens: Record<string, bigint> }
 /** SPL token account balance for (owner, mint), summed over the owner's accounts for that mint. */
-export async function tokenBalance(owner: string, mint: string): Promise<bigint> {
-  const r = await rpc("getTokenAccountsByOwner", [owner, { mint }, { encoding: "jsonParsed", commitment: "confirmed" }]);
-  return (r.value as any[]).reduce((s, a) => s + BigInt(a.account.data.parsed.info.tokenAmount.amount), 0n);
+export async function tokenBalance(account: string): Promise<bigint> {
+  try { const r = await rpc("getTokenAccountBalance", [account, { commitment: "confirmed" }]); return BigInt(r.value.amount); } catch { return 0n; } // a missing account has no balance
 }
 export async function lamports(owner: string): Promise<bigint> { return BigInt((await rpc("getBalance", [owner, { commitment: "confirmed" }])).value); }
 export const latestBlockhash = async () => (await rpc("getLatestBlockhash", [{ commitment: "confirmed" }])).value as { blockhash: string; lastValidBlockHeight: number };
@@ -20,7 +19,7 @@ export const latestBlockhash = async () => (await rpc("getLatestBlockhash", [{ c
  * something we decode by hand. Throws if the simulation fails.
  */
 export async function simulateUserEffect(txB64: string, user: string, tokenAccounts: { mint: string; account: string }[]): Promise<{ lamportsDelta: bigint; tokenDelta: Record<string, bigint> }> {
-  const pre = { lamports: await lamports(user), tokens: Object.fromEntries(await Promise.all(tokenAccounts.map(async (t) => [t.mint, await tokenBalance(user, t.mint)]))) as Record<string, bigint> };
+  const pre = { lamports: await lamports(user), tokens: Object.fromEntries(await Promise.all(tokenAccounts.map(async (t) => [t.mint, await tokenBalance(t.account)]))) as Record<string, bigint> };
   const addrs = [user, ...tokenAccounts.map((t) => t.account)];
   const sim = await rpc("simulateTransaction", [txB64, { encoding: "base64", sigVerify: false, replaceRecentBlockhash: true, commitment: "confirmed", accounts: { encoding: "base64", addresses: addrs } }]);
   if (sim.value.err) throw new Error(`simulation failed: ${JSON.stringify(sim.value.err)}`);
