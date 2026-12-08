@@ -4,7 +4,7 @@
 
 Kalshi’s touch contracts (series `KXSOLMINMON`) become *more* valuable as SOL falls toward your liquidation price. Airbag sizes one such contract against your Phoenix long; when an alert fires, you sell it (DFlow outcome tokens on Solana), confirm the USDC actually arrived, and deposit it as Phoenix margin. **Two signatures from you; sale and deposit are never atomic; nothing is guaranteed.** Noncustodial, MIT licensed, not independently audited.
 
-* App: see `MORNING-REVIEW.md` for the verified deployment URL
+* App: https://the-airbag.vercel.app (verified; see `MORNING-REVIEW.md`)
 * Demo (no wallet, no funds): `/demo` · Evidence: `/replay`, `/status`
 
 ## What is real, and what is not

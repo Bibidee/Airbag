@@ -1,0 +1,15 @@
+# Adversarial review (self-conducted, 2026-12-08)
+
+| Persona | Strongest objection | Finding | Action |
+|---|---|---|---|
+| Skeptical judge | "Can I buy protection?" | No: live purchase is disabled because DFlow's prediction-market API cannot be reached and is absent from DFlow's current public docs. | Stated plainly on Protect, Evidence, README, limitations. Demo + replay carry the proposition. |
+| Skeptical judge | "Your replay says it barely helps." | True. 5×: avoids 14/21 liquidations vs 5/21 for margin, avg final $243.83 vs $246.18. 3×: costs ≈$24. 10×: worse than margin. | Published as-is; UI headline says "Sometimes. Here is every miss." |
+| Phoenix engineer | Mark price shown is the last fill, not Phoenix's mark. | Valid; liquidation price itself is Phoenix's own. | Labeled "Phoenix last SOL perp fill" with age. |
+| Phoenix engineer | Only cross subaccount deposits. | Valid V1 limit. | Rejected explicitly (`ambiguous_accounts`), documented. |
+| DFlow engineer | Order/status adapters are untested against live prediction-market fills. | Valid. | Labeled mocked; live path gated by a probe that requires verified metadata. |
+| Leveraged trader | "Why not just add the premium as margin?" | Often better. | The quote card shows that alternative and "reduce position" next to every quote. |
+| Security researcher | Per-instance limiter; public RPC fallback; Helius key absent on the deployment. | Valid. | Documented; the user must add `HELIUS_API_KEY` in Vercel; `/api/rpc` stays disabled without it. |
+| Security researcher | Replay of a signature / double deposit. | Reducer refuses blind retries; deposit capped. | Tests. |
+| Competing builder | Strike sizing target (85% of strike) is arbitrary. | Valid heuristic, disclosed in methodology? Not tuned on results. | Documented in code and here. |
+| First-time mobile user | Nav crowding, unclear jargon. | Nav tightened; copy explains "touch", "margin", "liquidation". | Fixed; screenshots re-inspected. |
+Defects found and fixed during this review: route passed the wrong object shape to the Phoenix parser (every account looked empty) → fixed + regression test; deposit cap was 0 in Demo → `AUTHORIZE` event; gauge labels overlapped → relabeled; a script broke the Vercel build → fixed, redeployed.
