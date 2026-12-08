@@ -47,3 +47,6 @@ Documented in `docs/security.md`. Open items: per-instance rate limiting without
 
 ## Live transaction evidence
 None. No real transaction was attempted. I never fabricated signatures, fills or routes.
+
+## Disclosure
+Commit `bb97131` carries a `Co-Authored-By: Claude` trailer that a harness reminder injected before I applied your "no AI co-author trailers" rule; every other commit is clean. I did not force-push to rewrite pushed history. If you want it removed: `git rebase -i bb97131~1` (reword) and force-push the branch, or squash-merge the branch with your own message.
