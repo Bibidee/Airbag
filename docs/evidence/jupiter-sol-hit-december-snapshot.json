@@ -1,7 +1,7 @@
 {
  "fetchedAt": "2026-12-08T07:56:41.379510Z",
  "source": "GET https://api.jup.ag/prediction/v1/events/POLY-1488036?includeMarkets=true (keyless, read-only, public)",
- "note": "Evidence snapshot for docs/dflow-situation.md. NOT used by the app. Prices are USD micro-units (500000 = $0.50).",
+ "note": "Evidence snapshot for docs/history/kalshi-dflow-status.md. NOT used by the app. Prices are USD micro-units (500000 = $0.50).",
  "eventId": "POLY-1488036",
  "title": "What price will Solana hit in December?",
  "tags": [

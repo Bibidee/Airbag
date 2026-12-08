@@ -1,5 +1,7 @@
 # Wick Replay: methodology and provenance
 
+> **Scope.** The replay studies the **Kalshi** KXSOLMINMON contract (CF SOLUSD_RTI). The live route buys a different contract: Jupiter / Polymarket SOL dip markets resolving on Binance 1-minute lows. Nothing below describes that instrument.
+
 **Question.** Over 2026's monthly Kalshi “how low will SOL get” series (KXSOLMINMON), would Wicklift have kept a levered SOL long alive, and what did it cost compared with the alternatives that use the *same* $33?
 
 **Arms** (same entry, same horizon, same $33 budget, same sell-before-touch rule): *no hedge* (budget held as cash), *expiry hedge* (a “SOL above X at month end”-style digital, sold early; **model-priced**), *same $ as margin* (budget posted up front), *Wicklift* (touch contract bought at entry, sold when bid ≥ 0.85 or mark within 2% of the strike, proceeds deposited after a modelled delay).

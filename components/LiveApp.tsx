@@ -98,8 +98,8 @@ export default function LiveApp() {
         <Row k="Phoenix mark price" v={<Ok v={st ? st.phoenix.ok : null} />} hint={st?.phoenix.detail} />
         <Row k="Kalshi order books" v={<Ok v={mk ? !mk.quotes.every((q: any) => q.error) : null} />} />
         <Row k="Jupiter prediction (buy route)" v={<Ok v={jup ? jup.tradingActive !== false : null} />} hint="Polymarket-sourced SOL dip markets; builds happen from Frankfurt" />
-        <Row k="DFlow trade route (quotes)" v={<Ok v={dfl ? dfl.quote.ok : null} />} />
-        <Row k="DFlow outcome-token metadata" v={<Ok v={dfl ? dfl.metadataApi.ok : null} />} hint={dfl && !dfl.metadataApi.ok ? dfl.metadataApi.detail : undefined} />
+        <Row k="DFlow trade route (legacy Kalshi path)" v={<Ok v={dfl ? dfl.quote.ok : null} />} />
+        <Row k="DFlow outcome-token metadata (legacy)" v={<Ok v={dfl ? dfl.metadataApi.ok : null} />} hint={dfl && !dfl.metadataApi.ok ? dfl.metadataApi.detail : undefined} />
         <Row k="Proof / geo eligibility" v={<span className="text-ink-3">checked at signing</span>} hint="Not exempted by dev endpoints; buying outcome tokens may require Proof verification." />
       </dl></Card>
     </div>

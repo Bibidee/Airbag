@@ -1,7 +1,7 @@
 /**
  * Read-only Kalshi market data (public API) for the KXSOLMINMON series ("How low will SOL get"), including real
  * order-book depth. This is the REFERENCE market: prices here are Kalshi's. Whether the same outcome token can be
- * bought/sold through DFlow is tracked separately (StrikeQuote.executable). Never used to place orders.
+ * bought/sold (legacy DFlow route, or the Jupiter route for a different contract) is tracked separately (StrikeQuote.executable). Never used to place orders.
  */
 import { z } from "zod";
 import { BookLevel, StrikeQuote } from "./wicklift";

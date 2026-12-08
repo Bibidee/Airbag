@@ -17,7 +17,7 @@ export interface StrikeQuote {
   /** Best first: ascending price. */
   yesAsk: BookLevel[];
   quotedAtMs: number;
-  /** null = not verified (e.g. DFlow outcome-token route could not be checked). */
+  /** null = not verified (a book is not a fill; e.g. the legacy DFlow route could not be checked). */
   executable: boolean | null;
 }
 

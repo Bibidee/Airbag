@@ -24,9 +24,9 @@ export default function StatusView() {
       <Card title="What is verified, and how">
         <ul className="space-y-3 text-sm text-ink-2">
           <li><b className="text-ink">Real, tested:</b> Phoenix trader state parsing against a mainnet snapshot; the 3-instruction deposit built by the Rise SDK and decoded locally; Kalshi books and 2026 history; the replay.</li>
-          <li><b className="text-ink">Mocked, labeled:</b> DFlow order and order-status schemas are tested against fixtures, not live fills. The Demo is entirely simulated.</li>
-          <li><b className="text-ink">Not done:</b> no real-money transaction has been made. Live purchase stays disabled until DFlow outcome mints can be verified and the user authorizes a real round trip.</li>
-          <li><b className="text-ink">Rate policy:</b> one DFlow request per second, 5-minute discovery cache, 10-minute metadata cache, Retry-After honored, stale data flagged. <span className="num text-xs">limiter: {JSON.stringify(s.kalshi.limiter)}</span></li>
+          <li><b className="text-ink">Fixture-based, labeled:</b> the signing workflow is exercised in browser tests with a mock wallet and canned API answers; DFlow schemas are tested against fixtures. The Demo is entirely simulated. Genuine Phoenix/Ember program execution with test funds (LiteSVM localnet) is in docs/evidence/litesvm-run.json.</li>
+          <li><b className="text-ink">Not done:</b> no real-money transaction has been made. The Jupiter round trip needs the owner’s wallet and funds (docs/mainnet-roundtrip.md); Kalshi via DFlow stays disabled while its metadata host is unreachable.</li>
+          <li><b className="text-ink">Rate policy:</b> Jupiter keyless 0.5 requests per second (through a shared limiter), DFlow about one per second, 5-minute discovery cache, 10-minute metadata cache, Retry-After honored, stale data flagged. <span className="num text-xs">limiter: {JSON.stringify(s.kalshi.limiter)}</span></li>
         </ul>
         <div className="mt-4 flex flex-wrap gap-3 text-sm underline underline-offset-4"><a href="/replay.json">replay.json</a><a href="https://github.com/Bibidee/Airbag">Source (MIT)</a><a href="https://github.com/Bibidee/Airbag/blob/main/docs/security.md">Security notes</a></div>
       </Card>

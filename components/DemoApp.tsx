@@ -115,7 +115,7 @@ function Demo({ onReset }: { onReset: () => void }) {
           <QuoteCard mode="demo" pick={pick} size={size} perp={DEMO_PERP} ageMs={2000} tag={<Tag kind="demo">Demo quote</Tag>} />
           {!bought && size?.ok && (
             <Card title="Step 1 · Buy protection">
-              <p className="text-sm text-ink-2">In live mode this is a DFlow order you sign with your own wallet, tracked until it fills. Here it is simulated.</p>
+              <p className="text-sm text-ink-2">In live mode this is a Jupiter order you sign with your own wallet, tracked until it fills. Here it is simulated.</p>
               <button onClick={() => { setBought(true); dispatch({ type: "AUTHORIZE", at: Date.now(), cap: size.netProceeds }); }} className="btn btn-primary mt-3 w-full rounded-xl bg-signal px-4 py-3.5 text-lg font-bold text-on-signal shadow-md">Buy {size.contracts.toString()} contracts for {fm(size.premium)} (demo)</button>
             </Card>)}
           {bought && <Rescue step={step} r={r} act={act} sig={sig} scenario={scenario} expected={expected} liq={liq} />}

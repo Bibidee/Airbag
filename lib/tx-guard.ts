@@ -1,5 +1,5 @@
 /**
- * Pre-signing transaction guard. NOTHING here signs or sends. It decodes an UNSIGNED transaction a provider (DFlow, Phoenix SDK)
+ * Pre-signing transaction guard. NOTHING here signs or sends. It decodes an UNSIGNED transaction a provider (Jupiter, Phoenix SDK, legacy DFlow)
  * handed us and refuses, by throwing, unless it matches a strict policy. Fail closed: anything we cannot positively verify
  * (address-lookup tables, unknown instruction types, unknown programs, extra signers) is rejected.
  *

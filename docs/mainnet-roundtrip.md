@@ -22,15 +22,16 @@ Expected total cost: spread (about 6–7% between the ~46¢ ask and ~43¢ bid at
 If any step says UNCERTAIN, stop and check your wallet and Solscan; the app never resubmits automatically.
 
 ## After you finish: independent verification
-Send me (or run yourself) the signatures and the sale order pubkey. This reads chain data only and writes evidence only if everything confirms:
+Collect from the app/your wallet: the **buy** signature and its **order pubkey**, the **sale** signature and its **sale order pubkey**, the **swap** signature (only if the sale paid JupUSD), the **deposit** signature, your Phoenix collateral (and liquidation price) **before** the deposit. Then (reads chain data only, signs nothing):
 ```
 NODE_OPTIONS=--conditions=react-server HELIUS_API_KEY=... npx tsx scripts/verify-roundtrip.ts \
-  --owner <wallet> --buy <sig> --order <sale order pubkey> [--sale <sig>] [--swap <sig>] --deposit <sig> --collateral-before <usd>
+  --owner <wallet> --buy <sig> --buy-order <pubkey> --sale <sig> --sale-order <pubkey> [--swap <sig>] --deposit <sig> \
+  --collateral-before <usd> [--liq-before <usd>]
 ```
-It checks each transaction is confirmed and not failed, the sale order's actual proceeds, that the deposit did not exceed attributable proceeds, and that Phoenix's collateral rose with the position open, then writes `docs/evidence/mainnet-roundtrip.json`. No signature is published before that passes.
+It requires the **linked** set and checks (rules in `lib/roundtrip.ts`, unit-tested): every transaction confirmed and not failed; the purchase and sale involve Jupiter's prediction program; the purchase order and sale order are both **filled**; the same market (when Jupiter reports it); strict ordering buy < sale < swap < deposit; the sale order's confirmed proceeds; the swap present and spending no more JupUSD than the sale delivered (and absent if the sale paid USDC); the deposit involving the Phoenix and Ember programs and not exceeding USDC attributable to the sale; Phoenix collateral up by the deposit with the position still open; the liquidation price lower (if `--liq-before` is given). Only if everything passes does it write `docs/evidence/mainnet-roundtrip.json`; signatures are published only then.
 
 ## Abort conditions
 Quote or ticket older than 90 s, simulation outside bounds, unknown program, unexpected signer, region refusal, any uncertain result.
 
-## What exists instead today
+## What exists instead today (not mainnet)
 Real Phoenix/Ember bytecode in LiteSVM with TEST funds: `docs/evidence/litesvm-run.json` (localnet, not mainnet, not a Jupiter fill). Phoenix reported liquidatable at $55.75 where the local model says about $54.85; trust Phoenix's own number. Mock-wallet browser tests (`e2e/wallet-flow.spec.ts`) are fixtures, not evidence of a fill.

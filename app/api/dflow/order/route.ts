@@ -1,3 +1,5 @@
+// LEGACY / DISABLED PATH: Kalshi outcome tokens via DFlow. Kalshi restricted DFlow API access and the metadata host does not resolve (docs/history/kalshi-dflow-status.md).
+// Kept for provenance and fixture tests; the live purchase route is Jupiter (app/api/jupiter/*). Nothing here is reachable for a real purchase while liveTradingEnabled is false.
 import { NextResponse } from "next/server";
 import { ipOf, isPubkey, limit } from "@/lib/server";
 import { DFLOW_TRADE, orderUrl, validateOrder } from "@/lib/dflow";

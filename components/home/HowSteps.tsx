@@ -3,10 +3,10 @@ import { useState } from "react";
 import { WickScene } from "../WickScene";
 
 const STEPS = [
-  { k: "Quote", t: 0.02, sign: false, h: "See the price of the safety net.", b: "Wicklift reads your Phoenix liquidation price, finds the Kalshi “SOL touches this low” contract just above it, and shows the cost and the payoff before you commit." },
-  { k: "Buy", t: 0.1, sign: true, h: "Own the contract, nothing else changes.", b: "You sign one purchase of DFlow outcome tokens, capped by a budget you set. Your perp stays exactly as it was." },
+  { k: "Quote", t: 0.02, sign: false, h: "See the price of the safety net.", b: "Wicklift reads your Phoenix liquidation price, finds a “SOL touches this low” contract just above it (Jupiter route: a Polymarket dip market), and shows the cost and the payoff before you commit." },
+  { k: "Buy", t: 0.1, sign: true, h: "Own the contract, nothing else changes.", b: "You sign one purchase through Jupiter, capped by a budget you set. Your perp stays exactly as it was." },
   { k: "Watch", t: 0.52, sign: false, h: "A quiet watcher, loud when it matters.", b: "Mark price against liquidation, updating live. As the gap narrows the contract gains value and you get an alert." },
-  { k: "Rescue", t: 0.88, sign: true, h: "Two signatures, in order, verified.", b: "You sign the sale. We wait to see the USDC arrive. Then you sign the Phoenix deposit, and we only call it rescued after Phoenix credits it and the position is alive." },
+  { k: "Rescue", t: 0.88, sign: true, h: "Two signatures, in order, verified.", b: "You sign the sale. We read the confirmed proceeds from the chain, you sign a swap only if they arrive as JupUSD, then you sign the Phoenix deposit, and we only call it rescued after Phoenix credits it and the position is alive." },
 ];
 export function HowSteps() {
   const [i, setI] = useState(0); const s = STEPS[i];

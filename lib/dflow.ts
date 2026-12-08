@@ -1,4 +1,5 @@
 /**
+ * LEGACY / DISABLED PATH (Kalshi via DFlow; see docs/history/kalshi-dflow-status.md). The live purchase route is Jupiter (app/api/jupiter/*).
  * DFlow adapter. Two upstreams:
  *  - Trade API  (dev-quote-api.dflow.net): GET /order (quote + unsigned tx), GET /order-status. Verified reachable.
  *  - Metadata API (dev-prediction-markets-api.dflow.net): outcome mints per market. NOT reachable from the build
