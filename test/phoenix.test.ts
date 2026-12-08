@@ -82,3 +82,13 @@ describe("verifyDepositIxs (against instructions built by the real Rise SDK)", (
 describe("credit reconciliation", () => {
   it("requires the full delta", () => { expect(isCredited(100n, 150n, 50n)).toBe(true); expect(isCredited(100n, 149n, 50n)).toBe(false); expect(isCredited(100n, 100n, 1n)).toBe(false); });
 });
+
+describe("route contract: Rise getTraderStateSnapshot output goes to the parser unchanged", () => {
+  it("the real mainnet snapshot fixture (full object) parses to a specific rejection, not no_account", async () => {
+    const { readFileSync } = await import("node:fs");
+    const raw = JSON.parse(readFileSync(new URL("./fixtures/trader-one-position.json", import.meta.url), "utf8"));
+    const r = parseTraderState(raw, 60);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.rejections.map((x) => x.code)).not.toContain("no_account");
+  });
+});

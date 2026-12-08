@@ -14,8 +14,8 @@ export async function GET(req: Request) {
   try {
     const [client, px] = await Promise.all([phoenixClient(), solPrice()]);
     const t: any = await client.api.traders().getTraderStateSnapshot(authority, { traderPdaIndex: 0 });
-    const snap = JSON.parse(JSON.stringify(t.snapshot ?? t, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
-    const res = parseTraderState({ ...snap, authority, traderKey: t.traderKey ?? snap.traderKey }, px.price, 2, { subaccountIndex: sub });
+    const state = JSON.parse(JSON.stringify(t, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
+    const res = parseTraderState(state, px.price, 2, { subaccountIndex: sub });
     return NextResponse.json({ result: res, price: px, fetchedAt: Date.now() }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     const m = (e as Error).message ?? "";
