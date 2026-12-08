@@ -27,7 +27,7 @@ export async function probeDflow(): Promise<DflowStatus> {
   } catch (e) { metaDetail = `Prediction Markets Metadata API not reachable: ${(e as Error).message}`; }
   const live = tradeOk && quoteOk && metaOk;
   return { tradeApi: { ok: tradeOk, latencyMs: latency, detail: tradeDetail }, quote: { ok: quoteOk, detail: quoteDetail }, metadataApi: { ok: metaOk, detail: metaDetail }, liveTradingEnabled: live,
-    reason: live ? null : !metaOk ? "DFlow's prediction-market metadata API is not reachable, so outcome-token mints for Kalshi markets cannot be verified. Live buy/sell is disabled; nothing is simulated." : "DFlow trade routing could not be verified.", checkedAt };
+    reason: live ? null : !metaOk ? "The DFlow prediction-market metadata API (dev-prediction-markets-api.dflow.net) is not reachable from our servers, and DFlow's current public docs (pond.dflow.net/llms.txt, checked 2026-12-08) list no prediction-markets endpoint, so Kalshi outcome-token mints cannot be verified. Live buy/sell is disabled; nothing is simulated." : "DFlow trade routing could not be verified.", checkedAt };
 }
 
 export async function getOutcomeInfo(ticker: string): Promise<OutcomeInfo> {
