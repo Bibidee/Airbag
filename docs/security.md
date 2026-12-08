@@ -24,3 +24,10 @@
 * The client-side builder relies on the Rise SDK's instruction layout; we verify the decoded amounts and accounts, not the full semantics of the programs.
 * Touch resolution depends on Kalshi's index (CF SOLUSD_RTI); Phoenix liquidates on its own mark. These can disagree. Airbag is contingent margin, not a guarantee.
 * Live outcome-token purchase/sale is disabled while DFlow metadata is unreachable; that path is tested against fixtures only.
+
+## Jupiter route controls (added 8 Dec 2026)
+* The server builds the transaction; the user's wallet signs it. No keys are handled and nothing is signed server-side.
+* Before returning a build, the guard resolves address lookup tables over RPC and checks fee payer, programs (pinned, env-overridable), mints and signers, rejecting unpinned or writable co-signers.
+* A simulation bounds the loss: USDC out must not exceed the requested amount and SOL drain must stay under 0.025. Sells must not reduce USDC/JupUSD and must return proceeds.
+* The execute route re-guards the signed transaction and forwards it without retry. Orders are limited to an allow-listed open SOL dip market, YES side, USDC, at least $5 and no more than the per-order cap.
+* Gaps: program IDs and co-signer were observed, not independently audited; no audit has been done.

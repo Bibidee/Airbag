@@ -29,6 +29,8 @@ Kalshi’s touch contracts (series `KXSOLMINMON`) become *more* valuable as SOL 
 
 See `/replay` and `docs/methodology.md`.
 
+**Jupiter hedge route (8 Dec 2026).** DFlow/Kalshi buying is unavailable, so Airbag also has a Jupiter Prediction route for Solana dip markets (a different contract, Binance-resolved; the replay does not cover it). It is built and verified against real data without signing, but has not been run with real funds. See `docs/dflow-situation.md` and `docs/limitations.md`.
+
 ## Run
 ```bash
 npm ci

@@ -20,3 +20,10 @@ Branch: `claude/airbag-solana-perps-99xvks`. Deadline: Tue 8 Dec 2026, 4:00pm ET
 
 ## Next
 Owner: personal review and hackathon submission. Merge: `main` is an ancestor of the branch (fast-forward, no conflicts).
+
+## Jupiter hedge route (2026-12-08)
+* Vercel functions pinned to `fra1`. DFlow metadata host still does not resolve from there, so the DFlow route stays disabled.
+* Added Jupiter Prediction as a hedge route: Polymarket "What price will Solana hit" dip markets, quoted from real order books, buy via `POST /orders`, sell via `DELETE /positions/{pubkey}`, then a Phoenix deposit. Server builds each transaction and a fail-closed guard (lookup tables resolved over RPC, plus a simulation that bounds USDC/SOL loss) checks it. The wallet signs; sale and deposit stay separate steps.
+* Verified from fra1 on real data without signing: markets, orderbooks, buy build, guard, simulation, Phoenix deposit build. NOT run with real funds: wallet signing, sell, deposit. No real-money rescue has occurred.
+* Different contract from the Kalshi one (resolves on Binance SOL/USDT 1-minute low). The replay is Kalshi-based and does not describe it. Coverage: strikes $10-$50, so liquidation below roughly $48.
+* New env vars: `JUPITER_API_KEY`, `JUPITER_PROGRAM_IDS`, `JUPITER_COSIGNERS`, `JUPITER_ORDER_CAP_USDC_MICRO`. 171 unit tests, 18 browser tests passing.
