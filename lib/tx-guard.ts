@@ -102,3 +102,38 @@ export function guardTransaction(tx: DecodedTx, p: GuardPolicy): void {
 
 /** decode + guard in one call. */
 export function guardBase64Transaction(b64: string, p: GuardPolicy): DecodedTx { const d = decodeUnsignedTx(b64); guardTransaction(d, p); return d; }
+
+/** Fetches the address list of an on-chain address lookup table. Injected so the guard stays pure and testable. */
+export type LookupFetcher = (tableAddress: string) => Promise<string[]>;
+
+/**
+ * Like decodeUnsignedTx, but RESOLVES address lookup tables through `fetchTable`, so the full account list is verified
+ * (a lookup-loaded account is never a signer; program ids must be static). Any resolution failure rejects the transaction.
+ */
+export async function decodeUnsignedTxResolved(b64: string, fetchTable: LookupFetcher): Promise<DecodedTx> {
+  const raw = getBase64Encoder().encode(b64);
+  const tx = getTransactionDecoder().decode(raw);
+  const msg: any = getCompiledTransactionMessageDecoder().decode(tx.messageBytes);
+  const staticKeys: string[] = msg.staticAccounts.map(String);
+  const writableLoaded: string[] = [], readonlyLoaded: string[] = [];
+  for (const l of msg.addressTableLookups ?? []) {
+    let table: string[];
+    try { table = await fetchTable(String(l.lookupTableAddress)); } catch { throw new Error("Transaction guard: an address lookup table could not be resolved, so the full account list cannot be verified."); }
+    for (const i of l.writableIndexes ?? []) { const a = table[i]; if (!a) throw new Error("Transaction guard: lookup index out of range."); writableLoaded.push(a); }
+    for (const i of l.readonlyIndexes ?? []) { const a = table[i]; if (!a) throw new Error("Transaction guard: lookup index out of range."); readonlyLoaded.push(a); }
+  }
+  const keys = [...staticKeys, ...writableLoaded, ...readonlyLoaded];
+  const { numSignerAccounts, numReadonlySignerAccounts, numReadonlyNonSignerAccounts } = msg.header;
+  const nStatic = staticKeys.length;
+  const acct = (i: number): GuardAccount => {
+    if (i < nStatic) return { address: keys[i], signer: i < numSignerAccounts, writable: i < numSignerAccounts ? i < numSignerAccounts - numReadonlySignerAccounts : i < nStatic - numReadonlyNonSignerAccounts };
+    return { address: keys[i], signer: false, writable: i < nStatic + writableLoaded.length };
+  };
+  const ixs: GuardIx[] = msg.instructions.map((ix: any) => {
+    if (ix.programAddressIndex >= nStatic) throw new Error("Transaction guard: a program id is loaded from a lookup table; rejected.");
+    return { programAddress: keys[ix.programAddressIndex], accounts: (ix.accountIndices ?? []).map(acct), data: Uint8Array.from(ix.data ?? []) };
+  });
+  return { feePayer: keys[0], numSigners: numSignerAccounts, ixs };
+}
+
+export async function guardBase64TransactionResolved(b64: string, p: GuardPolicy, fetchTable: LookupFetcher): Promise<DecodedTx> { const d = await decodeUnsignedTxResolved(b64, fetchTable); guardTransaction(d, p); return d; }
