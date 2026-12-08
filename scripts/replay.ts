@@ -64,12 +64,13 @@ function summarize(eps: Episode[]) {
   const noneLiq = eps.filter((e) => !alive(e.none));
   const out: Record<string, number> = {};
   for (const e of eps) out[e.airbag.outcome] = (out[e.airbag.outcome] ?? 0) + 1;
+  const noMatchReasons: Record<string, number> = {}; for (const e of eps) if (e.airbag.outcome === "no_match") noMatchReasons[e.airbag.noMatchReason ?? "unknown"] = (noMatchReasons[e.airbag.noMatchReason ?? "unknown"] ?? 0) + 1;
   const first3 = matched.filter((e) => e.entryTs - Math.floor(e.entryTs / 86400) * 86400 >= 0 && (e.horizonTs - e.entryTs) / 86400 > 26);
   const credited = matched.filter((e) => e.airbag.creditTs !== null);
   const premiumSum = matched.reduce((s, e) => s + e.airbag.premium, 0);
   return {
     episodes: eps.length, matched: matched.length, noMatch: eps.length - matched.length,
-    outcomes: out,
+    outcomes: out, noMatchReasons,
     noHedgeLiquidated: noneLiq.length,
     avoided: {
       airbag: noneLiq.filter((e) => alive(e.airbag)).length,
@@ -119,7 +120,7 @@ const FEATURED_RULES: { key: string; title: string; rule: string; pick: () => Ep
   { key: "margin_better", title: "Plain extra margin does better", rule: "The 5x episode with the largest final-wealth advantage of margin over Airbag.", pick: () => largest((e) => e.margin.wealth > e.airbag.wealth, (e) => e.margin.wealth - e.airbag.wealth) },
   { key: "expiry_better", title: "The expiry hedge (model-priced) does better", rule: "The 5x episode with the largest final-wealth advantage of the model-priced expiry hedge over Airbag.", pick: () => largest((e) => e.expiry.wealth > e.airbag.wealth, (e) => e.expiry.wealth - e.airbag.wealth) },
   { key: "worthless", title: "The premium expires worthless", rule: "Earliest 5x episode where Airbag bought, never alerted, and the market never touched.", pick: () => first((e) => e.airbag.outcome === "never_alerted_survived" && !e.airbag.touched) },
-  { key: "wasted", title: "Rescue deployed but the position would have survived anyway", rule: "Earliest 5x episode with outcome premium_wasted_survived.", pick: () => first((e) => e.airbag.outcome === "premium_wasted_survived") },
+  { key: "not_needed", title: "Rescue deployed, but the position would have survived anyway", rule: "Earliest 5x episode with outcome deployed_not_needed_survived.", pick: () => first((e) => e.airbag.outcome === "deployed_not_needed_survived") },
   { key: "no_liquidity", title: "No rescue possible (no bid or market already closed)", rule: "Earliest 5x episode with outcome no_sale_possible_*.", pick: () => first((e) => e.airbag.outcome.startsWith("no_sale_possible")) },
   { key: "no_match", title: "No suitable contract", rule: "Earliest 5x episode where strike matching returned no suitable contract.", pick: () => first((e) => e.airbag.outcome === "no_match") },
 ];
@@ -131,7 +132,7 @@ function series(e: Episode) {
   for (let i = i0; i <= iH; i += step) {
     let l = Infinity; for (let j = i; j < Math.min(i + step, iH + 1); j++) l = Math.min(l, prep.minutes[j].low);
     t.push(prep.minutes[i].t); px.push(r2(prep.minutes[i].close)!); lo.push(r2(l)!);
-    const c = book ? book.at(prep.minutes[i].t) : null; bid.push(c && c.bidClose >= 0 ? c.bidClose / 1e4 : null);
+    const c = book ? book.bidClose(prep.minutes[i].t) : null; bid.push(c ? c.v / 1e4 : null);
   }
   return { t, price: px, low: lo, kalshiBid: bid, stepSec: SERIES_STEP };
 }
@@ -140,7 +141,7 @@ function zoom(e: Episode) {
   const anchor = e.airbag.creditTs ?? e.airbag.alertTs ?? e.airbag.marketClosedTs ?? e.none.liquidatedAt ?? e.lowestTs;
   const a = Math.floor((anchor - 90 * 60 - prep.t0) / 60), b = Math.floor((anchor + 60 * 60 - prep.t0) / 60);
   const book = e.airbag.ticker ? books.get(e.airbag.ticker)! : null; const t: number[] = [], low: number[] = [], close: number[] = [], bid: (number | null)[] = [];
-  for (let i = Math.max(0, a); i <= Math.min(prep.minutes.length - 1, b); i++) { const m = prep.minutes[i]; t.push(m.t); low.push(m.low); close.push(m.close); const c = book ? book.at(m.t + 60) : null; bid.push(c && c.bidClose >= 0 ? c.bidClose / 1e4 : null); }
+  for (let i = Math.max(0, a); i <= Math.min(prep.minutes.length - 1, b); i++) { const m = prep.minutes[i]; t.push(m.t); low.push(m.low); close.push(m.close); const c = book ? book.bidClose(m.t + 60) : null; bid.push(c ? c.v / 1e4 : null); }
   return { t, low, close, kalshiBid: bid };
 }
 const featured = FEATURED_RULES.map((f) => { const e = f.pick(); return e ? { key: f.key, title: f.title, rule: f.rule, episode: e, series: series(e), zoom: zoom(e) } : { key: f.key, title: f.title, rule: f.rule, episode: null, series: null, zoom: null }; });
@@ -162,7 +163,7 @@ const compact = episodes.map((e) => ({
   alert: e.airbag.alertTs, reason: e.airbag.alertReason, saleBid: r2(e.airbag.saleBid), net: r2(e.airbag.saleNet), credit: e.airbag.creditTs,
   liqAt: { none: e.none.liquidatedAt, margin: e.margin.liquidatedAt, airbag: e.airbag.liquidatedAt, expiryModel: e.expiry.liquidatedAt },
   wealth: { none: r2(e.none.wealth), margin: r2(e.margin.wealth), airbag: r2(e.airbag.wealth), expiryModel: r2(e.expiry.wealth) },
-  wickBeforeTouch: e.airbag.wickBeforeTouch,
+  wickBeforeTouch: e.airbag.wickBeforeTouch, why: e.airbag.noMatchReason,
 }));
 
 const result = {

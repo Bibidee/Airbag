@@ -48,8 +48,10 @@ async function candles(m: any, historical: boolean) {
     const path = historical ? `historical/markets/${m.ticker}` : `series/KXSOLMINMON/markets/${m.ticker}`;
     const d: any = await getJson(`${K}/${path}/candlesticks?start_ts=${a}&end_ts=${b}&period_interval=1`, { minGapMs: 220 });
     for (const c of d.candlesticks ?? []) {
+      // Two schemas: historical uses {open,low,high,close}, live uses {open_dollars,...}. Both are strings in dollars.
       const n = (x: any) => (x == null ? -1 : Math.round(parseFloat(x) * 10000)); // 1e-4 dollars
-      rows.push([c.end_period_ts, n(c.yes_bid.open), n(c.yes_bid.low), n(c.yes_bid.close), n(c.yes_ask.close), n(c.yes_ask.high), Math.round(parseFloat(c.volume ?? "0") * 100)]);
+      const f = (o: any, k: string) => (o ? o[k] ?? o[k + "_dollars"] : null);
+      rows.push([c.end_period_ts, n(f(c.yes_bid, "open")), n(f(c.yes_bid, "low")), n(f(c.yes_bid, "close")), n(f(c.yes_ask, "close")), n(f(c.yes_ask, "high")), Math.round(parseFloat(c.volume ?? c.volume_fp ?? "0") * 100)]);
     }
   }
   writeFileSync(file, gzipSync(JSON.stringify({ ticker: m.ticker, cols: ["end_ts", "bid_open", "bid_low", "bid_close", "ask_close", "ask_high", "volume_x100"], unit: "1e-4 USD per contract; -1 = null", rows })));

@@ -30,7 +30,7 @@ export const DEFAULTS: Params = {
 };
 
 export type Outcome =
-  | "no_match" | "rescued_survived" | "rescued_then_liquidated" | "too_late_liquidated" | "premium_wasted_survived"
+  | "no_match" | "rescued_survived" | "rescued_then_liquidated" | "too_late_liquidated" | "deployed_not_needed_survived"
   | "never_alerted_survived" | "no_sale_possible_liquidated" | "no_sale_possible_survived";
 
 export interface ArmResult {
@@ -53,15 +53,37 @@ export interface Episode {
 
 /* ------------------------------------------------------------------ helpers */
 const D = (x: number) => x / 1e4; // 1e-4 USD -> USD
+/**
+ * Kalshi candlesticks are sparse and a null field means "no observation in this period" (not "empty book").
+ * Bid and ask are therefore forward-filled independently from their last real observation; callers get the age
+ * of that observation and decide whether it is fresh enough. Ask 1.0000 / bid 0.0000 mean nothing is offered/bid.
+ */
 export class Book {
-  private idx: number[]; constructor(private rows: Candle[]) { this.idx = rows.map((r) => r.endTs); }
-  /** Last candle whose period ended at or before t (state known at t). */
-  at(t: number): Candle | null {
-    let lo = 0, hi = this.idx.length - 1, r = -1;
-    while (lo <= hi) { const m = (lo + hi) >> 1; if (this.idx[m] <= t) { r = m; lo = m + 1; } else hi = m - 1; }
-    return r < 0 ? null : this.rows[r];
+  private bids: Candle[]; private asks: Candle[];
+  constructor(rows: Candle[]) { this.bids = rows.filter((r) => r.bidClose >= 0); this.asks = rows.filter((r) => r.askClose >= 0); }
+  private static idx(a: Candle[], t: number, strictAfter: boolean): number {
+    let lo = 0, hi = a.length - 1, r = -1;
+    while (lo <= hi) { const m = (lo + hi) >> 1; const ok = strictAfter ? a[m].endTs > t : a[m].endTs <= t; if (ok) { if (strictAfter) { r = m; hi = m - 1; } else { r = m; lo = m + 1; } } else if (strictAfter) lo = m + 1; else hi = m - 1; }
+    return r;
+  }
+  /** Last observed best bid (1e-4 USD) at t with its age in seconds; null if never observed. */
+  bidClose(t: number): { v: number; ageSec: number } | null { const i = Book.idx(this.bids, t, false); return i < 0 ? null : { v: this.bids[i].bidClose, ageSec: t - this.bids[i].endTs }; }
+  askClose(t: number): { v: number; ageSec: number } | null { const i = Book.idx(this.asks, t, false); return i < 0 ? null : { v: this.asks[i].askClose, ageSec: t - this.asks[i].endTs }; }
+  /** Conservative sellable bid at t (1e-4 USD): worse of the last observed bid and the lowest bid in the minute containing t. 0 when none. */
+  bidAt(t: number): number {
+    const a = this.bidClose(t)?.v ?? 0; const j = Book.idx(this.bids, t, true);
+    if (j < 0 || this.bids[j].endTs - t > 60) return a;
+    return Math.min(a, this.bids[j].bidLow >= 0 ? this.bids[j].bidLow : a);
+  }
+  /** Conservative buy price at t (1e-4 USD): worse of the last observed ask and the highest ask in the minute containing t. -1 when none. */
+  askAt(t: number): number {
+    const a = this.askClose(t)?.v ?? -1; if (a < 0) return -1; const j = Book.idx(this.asks, t, true);
+    if (j < 0 || this.asks[j].endTs - t > 60) return a;
+    return Math.max(a, this.asks[j].askHigh >= 0 ? this.asks[j].askHigh : a);
   }
 }
+/** Quotes older than this are treated as absent when matching/pricing historically (live app uses 60 s). */
+export const MAX_QUOTE_AGE_SEC = 24 * 3600;
 const lv = (p: number, q: number): BookLevel => ({ priceMicro: BigInt(Math.round(p * 1e6)), qty: BigInt(q) });
 
 function phi(x: number): number { // Abramowitz-Stegun normal CDF
@@ -146,8 +168,9 @@ export function runEpisode(prep: Prepared, markets: KMarket[], books: Map<string
   const open = markets.filter((m) => m.open <= entryTs && entryTs < m.close);
   const quotes: StrikeQuote[] = [];
   for (const m of open) {
-    const c = books.get(m.ticker)!.at(entryTs);
-    const ask = c && c.askHigh >= 0 ? D(c.askHigh) : null, bid = c && c.bidClose >= 0 ? D(c.bidClose) : 0;
+    const bk = books.get(m.ticker)!, ac = bk.askClose(entryTs), bc = bk.bidClose(entryTs);
+    const ask = ac && ac.ageSec <= MAX_QUOTE_AGE_SEC && bk.askAt(entryTs) >= 0 ? D(bk.askAt(entryTs)) : null;
+    const bid = bc && bc.ageSec <= MAX_QUOTE_AGE_SEC ? D(bc.v) : 0;
     quotes.push({
       ticker: m.ticker, strikeUsd: m.strike, status: "open", quotedAtMs: entryTs * 1000,
       yesBid: bid > 0 ? [lv(bid, 100000)] : [], yesAsk: ask !== null && ask > 0 && ask < 1 ? [lv(ask, 100000)] : [], executable: true,
@@ -180,8 +203,8 @@ export function runEpisode(prep: Prepared, markets: KMarket[], books: Map<string
     const m = prep.minutes[i], endT = m.t + 60;
     if (endT > closeTs) break; // market no longer tradable: alert cannot lead to a sale
     if (origLiqIdx >= 0 && i > origLiqIdx) break;
-    const c = book.at(endT);
-    if (c && c.bidClose >= 0 && D(c.bidClose) >= p.alertBid) { alertIdx = i; alertReason = "bid"; break; }
+    const bc = book.bidClose(endT);
+    if (bc && bc.ageSec <= MAX_QUOTE_AGE_SEC && D(bc.v) >= p.alertBid) { alertIdx = i; alertReason = "bid"; break; }
     if (m.close <= K * (1 + p.alertProximityPct / 100)) { alertIdx = i; alertReason = "proximity"; break; }
   }
   const marketResolvedYes = mk.result === "yes", settlementTs = mk.settlementTs ?? closeTs;
@@ -206,9 +229,9 @@ export function runEpisode(prep: Prepared, markets: KMarket[], books: Map<string
   } else {
     const tAlert = prep.minutes[alertIdx].t + 60, tSale = tAlert + p.tapSec;
     saleTsForExpiry = tSale;
-    const cs = tSale < closeTs ? book.at(tSale) : null;
-    const bid = cs && cs.bidLow >= 0 ? Math.max(0, D(cs.bidLow) - p.saleSlippage) : 0;
-    if (!cs || bid <= 0.01) {
+    const tradable = tSale < closeTs;
+    const bid = tradable ? Math.max(0, D(book.bidAt(tSale)) - p.saleSlippage) : 0;
+    if (!tradable || bid <= 0.01) {
       // cannot sell: closed or no bid -> falls back to settlement payout (late)
       const w = walk(prep, i0, iH + 1, p.notional, entry, C, marketResolvedYes ? { ts: settlementTs + p.tapSec + p.depositSec, amount: N } : null);
       const credited = w.credited;
@@ -222,7 +245,7 @@ export function runEpisode(prep: Prepared, markets: KMarket[], books: Map<string
       const survivedOrig = origLiqIdx < 0;
       let outcome: Outcome;
       if (w.liqAt !== null) outcome = w.credited ? "rescued_then_liquidated" : "too_late_liquidated";
-      else outcome = survivedOrig ? "premium_wasted_survived" : "rescued_survived";
+      else outcome = survivedOrig ? "deployed_not_needed_survived" : "rescued_survived";
       const liqNow = w.credited ? newLiq : originalLiq;
       airbag = finish(w, { ...common, outcome, alertTs: tAlert, alertReason, saleTs: tSale, saleBid: bid, saleNet: net, creditTs: w.credited ? creditTs : null, newLiq,
         wickBeforeTouch: outcome === "too_late_liquidated" && !touched, payoutAtSettlement: 0, minutesLiqToCredit: w.liqAt !== null ? Math.round((creditTs - w.liqAt) / 60) : null },
