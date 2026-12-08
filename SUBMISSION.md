@@ -21,7 +21,7 @@
 | 3× | 1 | 0 | 0 | $380.84 / $381.18 / $357.16 |
 | 5× | 21 | 7 | 16 | $246.18 / $245.54 / $243.83 |
 | 10× | 96 | 92 | 61 | $145.93 / $145.82 / $142.08 |
-Airbag avoids more liquidations than margin at 3× and 5×, loses to it at 10× (no strike fits in 191/245 entries), and costs money when nothing happens. Reproduce: `npm run replay`.
+At 3× there was only one liquidation to avoid and Airbag and margin each avoided it; at 5× Airbag avoids more (14 vs 5 of 21); at 10× it loses to margin (no strike fits in 191/245 entries), and costs money when nothing happens. Reproduce: `npm run replay`.
 
 **Differentiation.** Uses existing prediction-market liquidity rather than a new venue, and publishes the comparison against the obvious alternatives, including where it loses.
 **Business model (proposal).** A small fee on rescue proceeds or on premium; no token.

@@ -10,6 +10,6 @@
 | Leveraged trader | "Why not just add the premium as margin?" | Often better. | The quote card shows that alternative and "reduce position" next to every quote. |
 | Security researcher | Per-instance limiter; public RPC fallback; Helius key absent on the deployment. | Valid. | Documented; the user must add `HELIUS_API_KEY` in Vercel; `/api/rpc` stays disabled without it. |
 | Security researcher | Replay of a signature / double deposit. | Reducer refuses blind retries; deposit capped. | Tests. |
-| Competing builder | Strike sizing target (85% of strike) is arbitrary. | Valid heuristic, disclosed in methodology? Not tuned on results. | Documented in code and here. |
+| Competing builder | Strike sizing target (85% of strike) is arbitrary. | Valid: the live quote targets a post-rescue liquidation price of 85% of the strike. This is a heuristic, not tuned on replay results (the replay sizes by budget). | Disclosed here; adjustable in `components/LiveApp.tsx`. |
 | First-time mobile user | Nav crowding, unclear jargon. | Nav tightened; copy explains "touch", "margin", "liquidation". | Fixed; screenshots re-inspected. |
 Defects found and fixed during this review: route passed the wrong object shape to the Phoenix parser (every account looked empty) → fixed + regression test; deposit cap was 0 in Demo → `AUTHORIZE` event; gauge labels overlapped → relabeled; a script broke the Vercel build → fixed, redeployed.
