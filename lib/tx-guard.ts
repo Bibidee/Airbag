@@ -25,6 +25,8 @@ export interface GuardPolicy {
   user: string;
   /** provider programs (e.g. DFlow's) in addition to the built-ins; empty = built-ins only. Unknown program => reject. */
   providerPrograms?: readonly string[];
+  /** Extra READ-ONLY signers a provider may require (e.g. a keeper authority). They can never be writable or spend. */
+  extraSigners?: readonly string[];
   /** mints that may be named by token / ATA instructions (e.g. USDC and the verified outcome mint) */
   allowedMints: readonly string[];
   /** native SOL the user may fund (account rent, fees). Default 0.01 SOL. */
@@ -58,12 +60,13 @@ export function guardTransaction(tx: DecodedTx, p: GuardPolicy): void {
   const builtin = new Set([SYSTEM_PROGRAM, TOKEN_PROGRAM, ATA_PROGRAM, COMPUTE_BUDGET_PROGRAM]);
 
   if (tx.feePayer !== p.user) fail("the fee payer is not the connected wallet");
-  if (tx.numSigners !== 1) fail(`${tx.numSigners} signatures are required; only the connected wallet may sign`);
+  const extra = new Set(p.extraSigners ?? []);
+  if (tx.numSigners !== 1 + extra.size && tx.numSigners !== 1) fail(`${tx.numSigners} signatures are required; only the connected wallet (and pinned provider co-signers) may sign`);
   if (tx.ixs.length === 0 || tx.ixs.length > 24) fail(`unexpected instruction count ${tx.ixs.length}`);
 
   for (const ix of tx.ixs) {
     const prog = ix.programAddress;
-    for (const a of ix.accounts) if (a.signer && a.address !== p.user) fail(`instruction requires a signer other than the connected wallet (${a.address})`);
+    for (const a of ix.accounts) if (a.signer && a.address !== p.user) { if (!extra.has(a.address)) fail(`instruction requires a signer other than the connected wallet (${a.address})`); if (a.writable) fail(`pinned co-signer ${a.address} is writable`); }
     if (prog === COMPUTE_BUDGET_PROGRAM) continue;
 
     if (prog === SYSTEM_PROGRAM) {
