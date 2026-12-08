@@ -1,17 +1,21 @@
 import type { Metadata, Viewport } from "next";
+import { Instrument_Serif, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+const instrument = Instrument_Serif({ subsets: ["latin"], weight: "400", variable: "--font-instrument", display: "swap" });
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
+const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
 import { Nav } from "@/components/Nav";
 
 export const metadata: Metadata = {
   title: "Airbag — liquidation protection for Solana perps, priced by prediction markets",
   description: "Contingent margin for Phoenix SOL longs, paid for with Kalshi “how low will SOL get” contracts. Noncustodial. Every number has a replay.",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://airbag.vercel.app"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://the-airbag.vercel.app"),
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#f3efe6" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0a0c0b" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${instrument.variable} ${geist.variable} ${geistMono.variable}`}>
       <body className="min-h-dvh">
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-ink focus:px-3 focus:py-2 focus:text-paper">Skip to content</a>
         <Nav />

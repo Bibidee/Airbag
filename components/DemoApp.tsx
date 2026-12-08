@@ -136,7 +136,7 @@ function Rescue({ step, r, act, sig, scenario, expected, liq }: any) {
         <div className={`font-semibold ${good ? "inflate" : ""}`}>{head}</div><div className="text-sm">{body}</div>
       </div>
       <div className="mt-3 space-y-2">
-        {step === "alerted" && <button className="w-full rounded-xl bg-signal px-4 py-3.5 text-lg font-bold text-white" onClick={() => act({ type: "USER_TAP", at: Date.now() })}>Deploy Airbag</button>}
+        {step === "alerted" && <button className="w-full rounded-xl bg-signal px-4 py-3.5 text-lg font-bold text-paper" onClick={() => act({ type: "USER_TAP", at: Date.now() })}>Deploy Airbag</button>}
         {step === "awaiting_sale_signature" && <div className="grid grid-cols-2 gap-2"><button className="rounded-xl border border-line px-3 py-3" onClick={() => act({ type: "SALE_REJECTED_BY_USER", at: Date.now() })}>Reject</button>
           <button className="rounded-xl bg-ink px-3 py-3 font-semibold text-paper" onClick={() => act({ type: "SALE_SIGNED_SUBMITTED", at: Date.now(), signature: sig("sale"), lastValidBlockHeight: 1000 })}>Sign sale (demo)</button>
           <p className="col-span-2 text-xs text-ink-3">Selling to estimate {fmUsd(expected)} USDC at ~0.85 bid.</p></div>}
