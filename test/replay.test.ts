@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { Book, Candle, DEFAULTS, KMarket, Minute, prepareSol, runEpisode, probBelow } from "@/lib/replay-engine";
+import { Book, Candle, DEFAULTS, LEGACY_PARAMS, KMarket, Minute, prepareSol, runEpisode, probBelow } from "@/lib/replay-engine";
 
 const T0 = 1_780_000_000 - (1_780_000_000 % 60);
 /** Build a SOL minute path from [minuteOffset, price] anchors (linear between; low = min of ends). */
@@ -18,7 +18,8 @@ function path(anchors: [number, number][], n: number): Minute[] {
 }
 const c = (min: number, bid: number, ask: number, bidLow = bid): Candle => ({ endTs: T0 + min * 60, bidOpen: Math.round(bid * 1e4), bidLow: Math.round(bidLow * 1e4), bidClose: Math.round(bid * 1e4), askClose: Math.round(ask * 1e4), askHigh: Math.round(ask * 1e4) });
 const mkt = (strike: number, candles: Candle[], close = T0 + 100_000 * 60, result = "no"): KMarket => ({ ticker: `K-${strike}`, event: "E", strike, open: T0 - 3600, close, settlementTs: close + 1800, result, candles });
-const P = { ...DEFAULTS, tapSec: 20, fillSec: 5, depositSec: 10 };
+// The mechanics below were written against the originally published (lenient) method, so they pin LEGACY_PARAMS. Corrected-method behaviour has its own tests further down.
+const P = { ...LEGACY_PARAMS, tapSec: 20, fillSec: 5, depositSec: 10 };
 
 // 5x long entered at $100: liq ~ $81.6; strike $85 chosen (>= 81.6*1.03 = 84.1, < 99)
 const flat = (n: number) => path([[0, 100], [n, 100]], n);
@@ -84,6 +85,42 @@ describe("runEpisode mechanics", () => {
     const m = mkt(85, [c(0, 0.2, 0.3), c(590, 0.9, 0.95)], T0 + 600 * 60 + 10, "yes");
     const prep = prepareSol(sol, P); const e = runEpisode(prep, [m], new Map([[m.ticker, new Book(m.candles)]]), "E", T0 + 1499 * 60, T0, 5, P)!;
     expect(e.airbag.alertReason).toBe("bid"); expect(e.airbag.saleBid).toBeCloseTo(0.9, 6); expect(e.airbag.saleNet).toBeGreaterThan(0);
+  });
+});
+describe("corrected-method behaviour (strict freshness, alignment, depth, independent expiry)", () => {
+  const S = { ...DEFAULTS, tapSec: 20, fillSec: 5, depositSec: 10 };
+  const slide = path([[0, 100], [600, 86], [900, 86], [1000, 79], [1400, 100]], 1500);
+  it("a sale bid older than the freshness limit is NOT a sellable price (legacy would have sold at it)", () => {
+    const m = mkt(85, [c(0, 0.2, 0.3), c(570, 0.6, 0.62)]); // last bid observed ~30 min before the sale
+    const run = (pp: typeof P) => runEpisode(prepareSol(slide, pp), [m], new Map([[m.ticker, new Book(m.candles)]]), "E", T0 + 1499 * 60, T0 + 60, 5, pp)!;
+    expect(run(P).airbag.saleBid).toBeCloseTo(0.6, 6);                 // legacy: no age check
+    const strict = run({ ...S, maxQuoteAgeSec: 24 * 3600 });           // lenient entry freshness, strict SALE freshness (60 s)
+    expect(strict.airbag.saleBid).toBeNull(); expect(strict.airbag.outcome).toMatch(/^no_sale_possible/);
+  });
+  it("only a fraction of the contracts sell when depth is limited; the rest is held to settlement", () => {
+    const m = mkt(85, [c(0, 0.2, 0.3), c(570, 0.6, 0.62), c(601, 0.6, 0.62)]);
+    const run = (f: number) => { const pp = { ...P, saleFillFraction: f }; return runEpisode(prepareSol(slide, pp), [m], new Map([[m.ticker, new Book(m.candles)]]), "E", T0 + 1499 * 60, T0, 5, pp)!; };
+    const full = run(1), half = run(0.5);
+    expect(half.airbag.saleNet).toBeGreaterThan(0); expect(half.airbag.saleNet).toBeLessThan(full.airbag.saleNet * 0.6);
+    expect(half.airbag.newLiq!).toBeGreaterThan(full.airbag.newLiq!); // less margin credited => liquidation price falls less
+  });
+  it("entry price is known AT the entry time: the close of the minute that ended then, not of the minute that follows", () => {
+    const sol = path([[0, 100], [300, 100]], 300); sol[60] = { t: sol[60].t, low: 99, high: 120, close: 120 }; // the minute starting at entry jumps
+    const m = mkt(85, [c(0, 0.2, 0.3)]);
+    const run = (pp: typeof P) => runEpisode(prepareSol(sol, pp), [m], new Map([[m.ticker, new Book(m.candles)]]), "E", T0 + 299 * 60, T0 + 60 * 60, 5, pp)!;
+    expect(run(P).entryPrice).toBe(120);               // legacy: close of the minute AFTER the entry time
+    expect(run({ ...P, strictAlignment: true }).entryPrice).toBe(100);
+  });
+  it("the independent expiry comparator exists even when no touch contract matches (coupled one does not)", () => {
+    const m = mkt(60, [c(0, 0.1, 0.2)]); // strike below liquidation: touch contract cannot be matched
+    const run = (mode: "coupled" | "independent") => { const pp = { ...P, expiryMode: mode }; return runEpisode(prepareSol(flat(300), pp), [m], new Map([[m.ticker, new Book(m.candles)]]), "E", T0 + 299 * 60, T0, 5, pp)!; };
+    expect(run("coupled").airbag.outcome).toBe("no_match"); expect(run("coupled").expiry.contracts).toBe(0);
+    expect(run("independent").expiry.contracts).toBeGreaterThan(0);
+  });
+  it("a liquidation residual below 1 lowers wealth only for liquidated arms", () => {
+    const sol = path([[0, 100], [100, 70], [400, 70]], 400); const m = mkt(85, [c(0, 0.2, 0.3)]);
+    const run = (r: number) => { const pp = { ...P, liqResidualFraction: r }; return runEpisode(prepareSol(sol, pp), [m], new Map([[m.ticker, new Book(m.candles)]]), "E", T0 + 399 * 60, T0, 5, pp)!; };
+    expect(run(0).none.wealth).toBeLessThan(run(1).none.wealth);
   });
 });
 describe("model pricing", () => {

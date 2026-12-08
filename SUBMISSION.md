@@ -16,13 +16,15 @@
 **Architecture.** Next.js App Router on Vercel; server routes for RPC proxy, Phoenix reads, rate-limited shared DFlow/Kalshi upstream; pure tested core; noncustodial client-side signing. See `docs/architecture.md`.
 **Target users.** Levered Phoenix SOL traders; later other perps venues.
 
-## Actual replay results (245 entries per leverage, $1,000 notional, $33 budget; real Coinbase + Kalshi data; expiry arm model-priced; latency assumed)
-| | No hedge liq. | Airbag liq. | Margin liq. | Avg final: none / margin / Airbag |
-|---|---|---|---|---|
-| 3× | 1 | 0 | 0 | $380.84 / $381.18 / $357.16 |
-| 5× | 21 | 7 | 16 | $246.18 / $245.54 / $243.83 |
-| 10× | 96 | 92 | 61 | $145.93 / $145.82 / $142.08 |
-At 3× there was only one liquidation to avoid and Airbag and margin each avoided it; at 5× Airbag avoids more (14 vs 5 of 21); at 10× it loses to margin (no strike fits in 191/245 entries), and costs money when nothing happens. Reproduce: `npm run replay`.
+## Actual replay results (corrected; simulated, real Coinbase + Kalshi inputs; expiry comparator model-priced; latency assumed)
+| Leverage | Baseline (no-hedge) liquidations | Airbag avoided | Same-$ margin avoided | Expiry comparator (model) avoided | Avg final wealth (none / margin / Airbag) |
+|---|---|---|---|---|---|
+| 3× | 1 | 0 | 1 | 0 | $380.39 / $380.72 / $368.05 |
+| 5× | 21 | 8 | 5 | 7 | $245.78 / $245.14 / $240.19 |
+| 10× | 97 | 3 | 37 | see /replay | $145.03 / $145.71 / $142.84 |
+
+**Corrected 2026-12-08.** The first published run (24 h quote freshness, no sale-bid age check, same-minute-low entry alignment, no perp fee) showed 5×: 14/21 and 10×: Airbag 4 vs margin 35 of 96. The corrected method (strict alignment, 60 s freshness for quotes and sale bids, 3.5 bps taker fee) gives the numbers above. Stress tests (`/replay`, `public/replay.json` → `robustness`): if only 50% of contracts can be sold at the observed bid, Airbag avoids 4/21 at 5× (below margin's 5); 25% → 2; 10% → 1; the combined pessimistic case → 4. Entries are daily at 12:00 UTC, not every 12 h. Episodes overlap heavily (about 9 months; only 3 had 5× liquidations), so they are not independent trials. At 5× the shortest alert-to-baseline-liquidation lead is ≈22.8 h; these liquidations are slow grinds, which is why 0 s–15 min latency changes nothing. The replay does **not** prove execution speed, executable liquidity or live rescue performance. Funding is not modelled; the liquidation fee is undocumented.
+Reproduce: `npm run replay`.
 
 **Differentiation.** Uses existing prediction-market liquidity rather than a new venue, and publishes the comparison against the obvious alternatives, including where it loses.
 **Business model (proposal).** A small fee on rescue proceeds or on premium; no token.

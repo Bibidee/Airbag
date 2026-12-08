@@ -23,11 +23,36 @@ export interface Params {
   expirySpread: number; expiryVolDays: number;
   /** Extra per-contract haircut applied to every observed Kalshi sale bid (depth is unobserved). */
   saleSlippage: number;
+  /* ---- robustness knobs (added after independent review). LEGACY_PARAMS reproduce the originally published numbers. ---- */
+  /** Max age of the last observed Kalshi quote used for strike matching and the alert (seconds). */
+  maxQuoteAgeSec: number;
+  /** Max age of the last observed bid used as the SALE price (seconds). Infinity = legacy (no check). */
+  maxSaleBidAgeSec: number;
+  /** true: entry price is the close of the minute that ENDED at the entry time and the walk starts at the next minute (no lookahead). false: legacy (entry = close of the minute starting at entryTs, that minute's low also counts). */
+  strictAlignment: boolean;
+  /** Fraction of the contracts that can be sold at the observed bid (depth is unobserved). The rest is held to settlement (late cash). */
+  saleFillFraction: number;
+  /** Extra per-contract price paid on entry over the observed ask_high. */
+  buySlippage: number;
+  /** Fraction of the equity-at-liquidation-price that the trader keeps after a liquidation (1 = legacy; Phoenix's liquidation fee/penalty is not documented, 0 = total loss). */
+  liqResidualFraction: number;
+  /** Phoenix taker fee charged on entry notional (documented: 3.5 bps). Deducted from starting collateral. 0 = legacy. */
+  perpTakerFeeBps: number;
+  /** coupled: expiry hedge uses the strike and sale moment chosen for the touch contract (legacy). independent: own $5-grid strike and own alert, available whenever a strike fits. */
+  expiryMode: "coupled" | "independent";
 }
-export const DEFAULTS: Params = {
+/** The method exactly as first published (24 h quote freshness, no sale-bid age check, lookahead-prone alignment, no fees). Kept for transparency and regression. */
+export const LEGACY_PARAMS: Params = {
   notional: 1000, budget: 33, alertBid: 0.85, alertProximityPct: 2, bufferPct: 3, headroomPct: 1,
   tapSec: 20, fillSec: 5, depositSec: 10, expirySpread: 0.02, expiryVolDays: 14, saleSlippage: 0.0,
+  maxQuoteAgeSec: 24 * 3600, maxSaleBidAgeSec: Infinity, strictAlignment: false, saleFillFraction: 1, buySlippage: 0, liqResidualFraction: 1, perpTakerFeeBps: 0, expiryMode: "coupled",
 };
+/**
+ * Headline method (corrected after independent review): entry price known at the entry time with no lookahead; quotes and the sale bid
+ * must be at most 60 s old (the live app also uses 60 s); Phoenix's documented 3.5 bps taker fee is charged on entry. Depth is still unobserved
+ * (the whole position is assumed to fill at the observed top of book): see the sensitivity grid for what happens when it does not.
+ */
+export const DEFAULTS: Params = { ...LEGACY_PARAMS, strictAlignment: true, maxQuoteAgeSec: 60, maxSaleBidAgeSec: 60, perpTakerFeeBps: 3.5 };
 
 export type Outcome =
   | "no_match" | "rescued_survived" | "rescued_then_liquidated" | "too_late_liquidated" | "deployed_not_needed_survived"
@@ -82,7 +107,7 @@ export class Book {
     return Math.max(a, this.asks[j].askHigh >= 0 ? this.asks[j].askHigh : a);
   }
 }
-/** Quotes older than this are treated as absent when matching/pricing historically (live app uses 60 s). */
+/** Legacy freshness window (24 h). Now a parameter (Params.maxQuoteAgeSec); the live app uses 60 s. */
 export const MAX_QUOTE_AGE_SEC = 24 * 3600;
 const lv = (p: number, q: number): BookLevel => ({ priceMicro: BigInt(Math.round(p * 1e6)), qty: BigInt(q) });
 
@@ -138,9 +163,9 @@ function walk(prep: Prepared, startIdx: number, endIdx: number, notional: number
   return { liqAt: null, collateralEnd: c, credited };
 }
 
-function settle(arm: { liqAt: number | null; collateralEnd: number }, notional: number, entry: number, endPrice: number, liqPriceAtEnd: number): number {
+function settle(arm: { liqAt: number | null; collateralEnd: number }, notional: number, entry: number, endPrice: number, liqPriceAtEnd: number, residual = 1): number {
   const q = notional / entry;
-  if (arm.liqAt !== null) return Math.max(0, equityAt({ sizeSol: q, entry, collateral: arm.collateralEnd }, liqPriceAtEnd)); // residual ≈ maintenance margin at the liquidation price
+  if (arm.liqAt !== null) return Math.max(0, equityAt({ sizeSol: q, entry, collateral: arm.collateralEnd }, liqPriceAtEnd)) * residual; // residual ≈ maintenance margin at the liquidation price (x liqResidualFraction)
   return Math.max(0, equityAt({ sizeSol: q, entry, collateral: arm.collateralEnd }, endPrice));
 }
 
@@ -148,7 +173,9 @@ export function runEpisode(prep: Prepared, markets: KMarket[], books: Map<string
   entryTs: number, leverage: number, p: Params): Episode | null {
   const i0 = Math.floor((entryTs - prep.t0) / 60), iH = Math.floor((horizonTs - prep.t0) / 60);
   if (i0 < 0 || iH >= prep.minutes.length || iH <= i0) return null;
-  const entry = prep.minutes[i0].close, C = p.notional / leverage, Q = p.notional / entry;
+  if (p.strictAlignment && i0 < 1) return null;
+  // strict: price known AT entryTs = close of the minute that ended then; the walk (liquidation lows) starts with the minute that begins at entryTs.
+  const entry = prep.minutes[p.strictAlignment ? i0 - 1 : i0].close, C = p.notional / leverage - (p.notional * p.perpTakerFeeBps) / 1e4, Q = p.notional / entry;
   const posOrig = { sizeSol: Q, entry, collateral: C };
   const originalLiq = liqPriceLong(posOrig);
   const liqAfter = (collateral: number) => liqPriceLong({ sizeSol: Q, entry, collateral });
@@ -157,11 +184,11 @@ export function runEpisode(prep: Prepared, markets: KMarket[], books: Map<string
 
   // arm 1: none
   const w1 = walk(prep, i0, iH + 1, p.notional, entry, C, null);
-  const none: ArmResult = { liquidatedAt: w1.liqAt, liqPrice: originalLiq, accountEnd: settle(w1, p.notional, entry, endPrice, originalLiq), cashEnd: p.budget, wealth: 0 };
+  const none: ArmResult = { liquidatedAt: w1.liqAt, liqPrice: originalLiq, accountEnd: settle(w1, p.notional, entry, endPrice, originalLiq, p.liqResidualFraction), cashEnd: p.budget, wealth: 0 };
   none.wealth = none.accountEnd + none.cashEnd;
   // arm 2: margin
   const C2 = C + p.budget, liq2 = liqAfter(C2), w2 = walk(prep, i0, iH + 1, p.notional, entry, C2, null);
-  const margin: ArmResult = { liquidatedAt: w2.liqAt, liqPrice: liq2, accountEnd: settle(w2, p.notional, entry, endPrice, liq2), cashEnd: 0, wealth: 0 };
+  const margin: ArmResult = { liquidatedAt: w2.liqAt, liqPrice: liq2, accountEnd: settle(w2, p.notional, entry, endPrice, liq2, p.liqResidualFraction), cashEnd: 0, wealth: 0 };
   margin.wealth = margin.accountEnd;
 
   // strike matching at entry from observed books (ask_high = conservative buy price; no depth is observed)
@@ -169,13 +196,50 @@ export function runEpisode(prep: Prepared, markets: KMarket[], books: Map<string
   const quotes: StrikeQuote[] = [];
   for (const m of open) {
     const bk = books.get(m.ticker)!, ac = bk.askClose(entryTs), bc = bk.bidClose(entryTs);
-    const ask = ac && ac.ageSec <= MAX_QUOTE_AGE_SEC && bk.askAt(entryTs) >= 0 ? D(bk.askAt(entryTs)) : null;
-    const bid = bc && bc.ageSec <= MAX_QUOTE_AGE_SEC ? D(bc.v) : 0;
+    const ask = ac && ac.ageSec <= p.maxQuoteAgeSec && bk.askAt(entryTs) >= 0 ? D(bk.askAt(entryTs)) : null;
+    const bid = bc && bc.ageSec <= p.maxQuoteAgeSec ? D(bc.v) : 0;
     quotes.push({
       ticker: m.ticker, strikeUsd: m.strike, status: "open", quotedAtMs: entryTs * 1000,
       yesBid: bid > 0 ? [lv(bid, 100000)] : [], yesAsk: ask !== null && ask > 0 && ask < 1 ? [lv(ask, 100000)] : [], executable: true,
     });
   }
+  /* ---- expiry-hedge comparator (MODEL-PRICED; Kalshi publishes no history for "SOL above X at month end") ---- */
+  const sigma = prep.vol(entryTs), secsToEnd = (t: number) => horizonTs - t;
+  const noExpiry = (pE: number | null = null): Episode["expiry"] => ({ ...none, model: true, priceAtEntry: pE, saleBid: null, settledYes: null, contracts: 0 });
+  const fee = (n: number, price: number) => Number(kalshiTakerFee(BigInt(n), BigInt(Math.round(price * 1e6)))) / 1e6;
+  const buildExpiry = (K: number, saleTs: number | null): Episode["expiry"] => {
+    const pEntry = probBelow(entry, K, sigma, secsToEnd(entryTs));
+    const eAsk = Math.min(0.99, Math.max(0.01, Math.ceil((pEntry + p.expirySpread) * 100) / 100));
+    let eN = Math.floor(p.budget / eAsk); const ePrem = (n: number) => n * eAsk + fee(n, eAsk); while (eN > 0 && ePrem(eN) > p.budget) eN--;
+    if (eN <= 0) return noExpiry(pEntry);
+    const eCash0 = p.budget - ePrem(eN); const settledYes = endPrice < K;
+    if (saleTs !== null) {
+      const ti = Math.min(iH, Math.floor((saleTs - prep.t0) / 60)), S = prep.minutes[ti].close;
+      const bid = Math.max(0, Math.floor((probBelow(S, K, sigma, secsToEnd(saleTs)) - p.expirySpread) * 100) / 100);
+      const net = eN * bid - fee(eN, bid);
+      const creditTs = saleTs + p.fillSec + p.depositSec;
+      const w = walk(prep, i0, iH + 1, p.notional, entry, C, { ts: creditTs, amount: net });
+      const liqNow = w.credited ? liqAfter(C + net) : originalLiq, acct = settle(w, p.notional, entry, endPrice, liqNow, p.liqResidualFraction);
+      return { model: true, priceAtEntry: pEntry, saleBid: bid, settledYes, contracts: eN, liquidatedAt: w.liqAt, liqPrice: liqNow, accountEnd: acct, cashEnd: eCash0 + (w.credited ? 0 : net), wealth: acct + eCash0 + (w.credited ? 0 : net) };
+    }
+    const w = walk(prep, i0, iH + 1, p.notional, entry, C, null), acct = settle(w, p.notional, entry, endPrice, originalLiq, p.liqResidualFraction);
+    const payout = settledYes ? eN : 0;
+    return { model: true, priceAtEntry: pEntry, saleBid: null, settledYes, contracts: eN, liquidatedAt: w.liqAt, liqPrice: originalLiq, accountEnd: acct, cashEnd: eCash0 + payout, wealth: acct + eCash0 + payout };
+  };
+  /** Independent comparator: its own $5-grid strike (nearest at or above liquidation + buffer) and its own alert (modelled bid >= alertBid or mark within proximity of the strike). Needs no touch contract. */
+  const independentExpiry = (): Episode["expiry"] => {
+    const Ke = Math.ceil((originalLiq * (1 + p.bufferPct / 100)) / 5) * 5;
+    if (Ke >= entry * (1 - p.headroomPct / 100)) return noExpiry();
+    let origIdx = -1; { const w = walk(prep, i0, iH + 1, p.notional, entry, C, null); if (w.liqAt !== null) origIdx = Math.floor((w.liqAt - prep.t0) / 60); }
+    let saleTs: number | null = null;
+    for (let i = p.strictAlignment ? i0 : i0 + 1; i <= iH; i++) {
+      if (origIdx >= 0 && i > origIdx) break;
+      const m = prep.minutes[i], endT = m.t + 60, mb = Math.max(0, Math.floor((probBelow(m.close, Ke, sigma, secsToEnd(endT)) - p.expirySpread) * 100) / 100);
+      if (mb >= p.alertBid || m.close <= Ke * (1 + p.alertProximityPct / 100)) { saleTs = endT + p.tapSec; break; }
+    }
+    return buildExpiry(Ke, saleTs);
+  };
+
   const pick = pickStrike(originalLiq, quotes, { markPrice: entry, nowMs: entryTs * 1000, bufferPct: p.bufferPct, minHeadroomPct: p.headroomPct, minBidDepth: 0n, maxAgeMs: Infinity });
   const base = { id: `${event}@${entryTs}x${leverage}`, event, leverage, entryTs, entryPrice: entry, horizonTs, endPrice, lowestPrice: lowest, lowestTs, originalLiq, none, margin };
 
@@ -184,27 +248,27 @@ export function runEpisode(prep: Prepared, markets: KMarket[], books: Map<string
     saleNet: 0, creditTs: null, marketClosedTs: null, settlementTs: null, touched: false, newLiq: null, wickBeforeTouch: false, noMatchReason: reason, payoutAtSettlement: 0, minutesLiqToCredit: null,
   });
   if (!pick.ok) {
-    return { ...base, airbag: emptyArm(pick.code), expiry: { ...none, model: true, priceAtEntry: null, saleBid: null, settledYes: null, contracts: 0 } };
+    return { ...base, airbag: emptyArm(pick.code), expiry: p.expiryMode === "independent" ? independentExpiry() : noExpiry() };
   }
   const mk = markets.find((m) => m.ticker === pick.strike.ticker)!, book = books.get(mk.ticker)!, K = mk.strike;
-  const askPaid = Number(pick.strike.yesAsk[0].priceMicro) / 1e6;
+  const askPaid = Math.min(0.99, Number(pick.strike.yesAsk[0].priceMicro) / 1e6 + p.buySlippage);
   // contracts purchasable with the budget (cost + fee)
   let N = Math.floor(p.budget / askPaid);
   const premiumOf = (n: number) => n * askPaid + Number(kalshiTakerFee(BigInt(n), BigInt(Math.round(askPaid * 1e6)))) / 1e6;
   while (N > 0 && premiumOf(N) > p.budget) N--;
-  if (N <= 0) return { ...base, airbag: emptyArm("budget_too_small"), expiry: { ...none, model: true, priceAtEntry: null, saleBid: null, settledYes: null, contracts: 0 } };
+  if (N <= 0) return { ...base, airbag: emptyArm("budget_too_small"), expiry: p.expiryMode === "independent" ? independentExpiry() : noExpiry() };
   const premium = premiumOf(N), cash0 = p.budget - premium;
 
   // watch for the alert from entry; the alert is evaluated at the END of each minute (no lookahead)
   let alertIdx = -1, alertReason: "bid" | "proximity" | null = null;
   const closeTs = mk.close;
   let origLiqIdx = -1; { const w = walk(prep, i0, iH + 1, p.notional, entry, C, null); if (w.liqAt !== null) origLiqIdx = Math.floor((w.liqAt - prep.t0) / 60); }
-  for (let i = i0 + 1; i <= iH; i++) {
+  for (let i = p.strictAlignment ? i0 : i0 + 1; i <= iH; i++) {
     const m = prep.minutes[i], endT = m.t + 60;
     if (endT > closeTs) break; // market no longer tradable: alert cannot lead to a sale
     if (origLiqIdx >= 0 && i > origLiqIdx) break;
     const bc = book.bidClose(endT);
-    if (bc && bc.ageSec <= MAX_QUOTE_AGE_SEC && D(bc.v) >= p.alertBid) { alertIdx = i; alertReason = "bid"; break; }
+    if (bc && bc.ageSec <= p.maxQuoteAgeSec && D(bc.v) >= p.alertBid) { alertIdx = i; alertReason = "bid"; break; }
     if (m.close <= K * (1 + p.alertProximityPct / 100)) { alertIdx = i; alertReason = "proximity"; break; }
   }
   const marketResolvedYes = mk.result === "yes", settlementTs = mk.settlementTs ?? closeTs;
@@ -213,7 +277,7 @@ export function runEpisode(prep: Prepared, markets: KMarket[], books: Map<string
   const closedTs = marketResolvedYes ? closeTs : null;
 
   const finish = (w: { liqAt: number | null; collateralEnd: number; credited: boolean }, o: Partial<Episode["airbag"]>, cashEnd: number, liqNow: number): Episode["airbag"] => {
-    const acct = settle(w, p.notional, entry, endPrice, liqNow);
+    const acct = settle(w, p.notional, entry, endPrice, liqNow, p.liqResidualFraction);
     const a = { ...emptyArm(null), ...o, liquidatedAt: w.liqAt, liqPrice: liqNow, accountEnd: acct, cashEnd, wealth: acct + cashEnd } as Episode["airbag"];
     return a;
   };
@@ -230,7 +294,9 @@ export function runEpisode(prep: Prepared, markets: KMarket[], books: Map<string
     const tAlert = prep.minutes[alertIdx].t + 60, tSale = tAlert + p.tapSec;
     saleTsForExpiry = tSale;
     const tradable = tSale < closeTs;
-    const bid = tradable ? Math.max(0, D(book.bidAt(tSale)) - p.saleSlippage) : 0;
+    const lastBid = tradable ? book.bidClose(tSale) : null;
+    const fresh = lastBid !== null && lastBid.ageSec <= p.maxSaleBidAgeSec; // a stale observed bid is NOT a sellable price
+    const bid = tradable && fresh ? Math.max(0, D(book.bidAt(tSale)) - p.saleSlippage) : 0;
     if (!tradable || bid <= 0.01) {
       // cannot sell: closed or no bid -> falls back to settlement payout (late)
       const w = walk(prep, i0, iH + 1, p.notional, entry, C, marketResolvedYes ? { ts: settlementTs + p.tapSec + p.depositSec, amount: N } : null);
@@ -238,7 +304,9 @@ export function runEpisode(prep: Prepared, markets: KMarket[], books: Map<string
       const liqNow = originalLiq;
       airbag = finish(w, { ...common, outcome: w.liqAt !== null ? "no_sale_possible_liquidated" : "no_sale_possible_survived", alertTs: tAlert, alertReason, wickBeforeTouch: w.liqAt !== null && !marketResolvedYes, payoutAtSettlement: credited ? 0 : (marketResolvedYes ? N : 0), creditTs: credited ? settlementTs + p.tapSec + p.depositSec : null }, cash0 + (credited ? 0 : (marketResolvedYes ? N : 0)), liqNow);
     } else {
-      const gross = N * bid, fee = Number(kalshiTakerFee(BigInt(N), BigInt(Math.round(bid * 1e6)))) / 1e6, net = gross - fee;
+      const Ns = Math.max(1, Math.floor(N * p.saleFillFraction)), unsold = N - Ns; // depth unobserved: only a fraction may fill; the rest is held to settlement
+      const gross = Ns * bid, fee = Number(kalshiTakerFee(BigInt(Ns), BigInt(Math.round(bid * 1e6)))) / 1e6, net = gross - fee;
+      const lateCash = marketResolvedYes ? unsold : 0;
       const creditTs = tSale + p.fillSec + p.depositSec;
       const w = walk(prep, i0, iH + 1, p.notional, entry, C, { ts: creditTs, amount: net });
       const newLiq = liqAfter(C + net);
@@ -249,32 +317,13 @@ export function runEpisode(prep: Prepared, markets: KMarket[], books: Map<string
       const liqNow = w.credited ? newLiq : originalLiq;
       airbag = finish(w, { ...common, outcome, alertTs: tAlert, alertReason, saleTs: tSale, saleBid: bid, saleNet: net, creditTs: w.credited ? creditTs : null, newLiq,
         wickBeforeTouch: outcome === "too_late_liquidated" && !touched, payoutAtSettlement: 0, minutesLiqToCredit: w.liqAt !== null ? Math.round((creditTs - w.liqAt) / 60) : null },
-        cash0 + (w.credited ? 0 : net), liqNow);
+        cash0 + (w.credited ? 0 : net) + lateCash, liqNow);
     }
   }
 
-  // arm 4: expiry hedge (MODEL), same strike, same sale moment, same latency
-  const sigma = prep.vol(entryTs), secsToEnd = (t: number) => horizonTs - t;
-  const pEntry = probBelow(entry, K, sigma, secsToEnd(entryTs));
-  const eAsk = Math.min(0.99, Math.max(0.01, Math.ceil((pEntry + p.expirySpread) * 100) / 100));
-  let eN = Math.floor(p.budget / eAsk); const ePrem = (n: number) => n * eAsk + Number(kalshiTakerFee(BigInt(n), BigInt(Math.round(eAsk * 1e6)))) / 1e6; while (eN > 0 && ePrem(eN) > p.budget) eN--;
-  let expiry: Episode["expiry"];
-  if (eN <= 0) expiry = { ...none, model: true, priceAtEntry: pEntry, saleBid: null, settledYes: null, contracts: 0 };
-  else {
-    const eCash0 = p.budget - ePrem(eN); const settledYes = endPrice < K;
-    if (saleTsForExpiry !== null) {
-      const ti = Math.min(iH, Math.floor((saleTsForExpiry - prep.t0) / 60)), S = prep.minutes[ti].close;
-      const bid = Math.max(0, Math.floor((probBelow(S, K, sigma, secsToEnd(saleTsForExpiry)) - p.expirySpread) * 100) / 100);
-      const net = eN * bid - Number(kalshiTakerFee(BigInt(eN), BigInt(Math.round(bid * 1e6)))) / 1e6;
-      const creditTs = saleTsForExpiry + p.fillSec + p.depositSec;
-      const w = walk(prep, i0, iH + 1, p.notional, entry, C, { ts: creditTs, amount: net });
-      const liqNow = w.credited ? liqAfter(C + net) : originalLiq, acct = settle(w, p.notional, entry, endPrice, liqNow);
-      expiry = { model: true, priceAtEntry: pEntry, saleBid: bid, settledYes, contracts: eN, liquidatedAt: w.liqAt, liqPrice: liqNow, accountEnd: acct, cashEnd: eCash0 + (w.credited ? 0 : net), wealth: acct + eCash0 + (w.credited ? 0 : net) };
-    } else {
-      const w = walk(prep, i0, iH + 1, p.notional, entry, C, null), acct = settle(w, p.notional, entry, endPrice, originalLiq);
-      const payout = settledYes ? eN : 0;
-      expiry = { model: true, priceAtEntry: pEntry, saleBid: null, settledYes, contracts: eN, liquidatedAt: w.liqAt, liqPrice: originalLiq, accountEnd: acct, cashEnd: eCash0 + payout, wealth: acct + eCash0 + payout };
-    }
-  }
+  // arm 4: expiry hedge (MODEL). coupled (legacy): same strike and sale moment as the touch contract. independent: own strike and own alert.
+  const expiry = p.expiryMode === "independent" ? independentExpiry() : buildExpiry(K, saleTsForExpiry);
   return { ...base, airbag, expiry };
 }
+
+

@@ -81,7 +81,7 @@ export function QuoteCard({ pick, size, perp, ageMs, stale, tag }: { pick: PickR
             <Row k="Liquidation price" v={<><span className="text-ink-3 line-through">{usd(size.currentLiq)}</span> → <span className="text-safe">{usd(size.newLiq)}</span></>} strong />
           </dl>
           <div className="mt-3 rounded-xl bg-paper p-3 text-xs text-ink-2">
-            <b className="text-ink">Compare before you buy.</b> Posting the same {fm(size.premium)} as margin <i>today</i> moves liquidation to <b className="num">{usd(size.newLiqIfPremiumAsMargin)}</b>. Closing {size.reduceInstead.pctClosed.toFixed(0)}% of the position instead reaches <b className="num">{usd(size.reduceInstead.liqPrice)}</b> for free. Airbag only wins if SOL dips <i>and</i> the contract pays more than it cost.
+            <b className="text-ink">Compare before you buy.</b> Posting the same {fm(size.premium)} as margin <i>today</i> moves liquidation to <b className="num">{usd(size.newLiqIfPremiumAsMargin)}</b>. Closing {size.reduceInstead.pctClosed.toFixed(0)}% of the position instead reaches <b className="num">{usd(size.reduceInstead.liqPrice)}</b> with no premium, but that realizes P&L, pays taker fees and permanently reduces your exposure. Airbag only wins if SOL dips <i>and</i> the contract pays more than it cost.
           </div>
           {size.warnings.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-warn">{size.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
         </>)}

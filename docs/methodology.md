@@ -4,7 +4,7 @@
 
 **Arms** (same entry, same horizon, same $33 budget, same sell-before-touch rule): *no hedge* (budget held as cash), *expiry hedge* (a “SOL above X at month end”-style digital, sold early; **model-priced**), *same $ as margin* (budget posted up front), *Airbag* (touch contract bought at entry, sold when bid ≥ 0.85 or mark within 2% of the strike, proceeds deposited after a modelled delay).
 
-**Episodes.** A $1,000-notional long opened every 12 hours in each month, at 3×, 5× and 10×. Liquidation uses Phoenix's documented margin formula (maintenance = 2% of notional) on Coinbase 1-minute lows, checked at minute start.
+**Episodes.** A $1,000-notional long opened once a day at 12:00 UTC in each month, at 3×, 5× and 10×. Liquidation uses Phoenix's documented margin formula (maintenance = 2% of notional) on Coinbase 1-minute lows, checked at minute start.
 
 **Real inputs** (committed in `data/`, hashed in `public/replay.json`): Coinbase SOL-USD 1-minute candles; Kalshi market metadata, close/settlement times and results; Kalshi 1-minute yes bid/ask candles.
 

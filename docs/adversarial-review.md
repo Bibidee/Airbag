@@ -3,7 +3,7 @@
 | Persona | Strongest objection | Finding | Action |
 |---|---|---|---|
 | Skeptical judge | "Can I buy protection?" | No: live purchase is disabled because DFlow's prediction-market API cannot be reached and is absent from DFlow's current public docs. | Stated plainly on Protect, Evidence, README, limitations. Demo + replay carry the proposition. |
-| Skeptical judge | "Your replay says it barely helps." | True. 5×: avoids 14/21 liquidations vs 5/21 for margin, avg final $243.83 vs $246.18. 3×: costs ≈$24. 10×: worse than margin. | Published as-is; UI headline says "Sometimes. Here is every miss." |
+| Skeptical judge | "Your replay says it barely helps." | True, and the first run overstated it. Corrected 5×: 8/21 avoided vs 5/21 for margin; with only 50% sellable, 4/21. 3×: 0 avoided; 10×: 3 vs 37 for margin. Episodes overlap heavily (about 9 months). | Published as-is; UI headline says "Sometimes. Here is every miss." |
 | Phoenix engineer | Mark price shown is the last fill, not Phoenix's mark. | Valid; liquidation price itself is Phoenix's own. | Labeled "Phoenix last SOL perp fill" with age. |
 | Phoenix engineer | Only cross subaccount deposits. | Valid V1 limit. | Rejected explicitly (`ambiguous_accounts`), documented. |
 | DFlow engineer | Order/status adapters are untested against live prediction-market fills. | Valid. | Labeled mocked; live path gated by a probe that requires verified metadata. |

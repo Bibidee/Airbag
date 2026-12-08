@@ -2,55 +2,10 @@
  * `npm run replay` — regenerates public/replay.json from the fixed inputs in data/ (no network, no clock).
  * Deterministic: same inputs + same code => byte-identical output.
  */
-import { readFileSync, writeFileSync, readdirSync, mkdirSync } from "node:fs";
-import { gunzipSync } from "node:zlib";
-import { createHash } from "node:crypto";
-import { Book, Candle, DEFAULTS, Episode, KMarket, Minute, Params, prepareSol, runEpisode, Prepared } from "../lib/replay-engine";
+import { writeFileSync, mkdirSync } from "node:fs";
+import { DEFAULTS, LEGACY_PARAMS, Episode, Params } from "../lib/replay-engine";
+import { minutesRaw, meta, inputHashes, markets, books, prep, dataEnd, eventMeta, events, completeEvents, LEVS, runAll } from "./lib/load";
 
-const ts = (s: string) => Math.floor(Date.parse(s) / 1000);
-const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
-
-/* ---- load inputs ---- */
-const solGz = readFileSync("data/sol/coinbase-SOL-USD-1m.csv.gz");
-const minutesRaw: Minute[] = gunzipSync(solGz).toString().split("\n").slice(1).filter(Boolean).map((l) => {
-  const [t, low, high, , close] = l.split(","); return { t: +t, low: +low, high: +high, close: +close };
-});
-const mj = readFileSync("data/kalshi/markets.json");
-const meta = JSON.parse(mj.toString());
-const inputHashes: Record<string, string> = { "data/sol/coinbase-SOL-USD-1m.csv.gz": sha(solGz), "data/kalshi/markets.json": sha(mj) };
-const markets: KMarket[] = [];
-for (const m of meta.markets) {
-  const f = `data/kalshi/candles-${m.ticker}.json.gz`; let buf: Buffer;
-  try { buf = readFileSync(f); } catch { continue; }
-  inputHashes[f] = sha(buf);
-  const d = JSON.parse(gunzipSync(buf).toString());
-  const candles: Candle[] = d.rows.map((r: number[]) => ({ endTs: r[0], bidOpen: r[1], bidLow: r[2], bidClose: r[3], askClose: r[4], askHigh: r[5] }));
-  candles.sort((a, b) => a.endTs - b.endTs);
-  markets.push({ ticker: m.ticker, event: m.event, strike: m.strike, open: ts(m.open), close: ts(m.close), settlementTs: m.settlementTs ? ts(m.settlementTs) : null, result: m.result, candles });
-}
-const books = new Map(markets.map((m) => [m.ticker, new Book(m.candles)]));
-const prep: Prepared = prepareSol(minutesRaw, DEFAULTS);
-const dataEnd = prep.minutes[prep.minutes.length - 1].t;
-
-const eventMeta = new Map<string, { horizon: number }>();
-for (const m of meta.markets) eventMeta.set(m.event, { horizon: ts(m.expectedExpiration) });
-const events = [...new Set(markets.map((m) => m.event))].sort();
-const completeEvents = events.filter((e) => eventMeta.get(e)!.horizon <= dataEnd && markets.filter((m) => m.event === e).length >= 4);
-
-/* ---- episodes ---- */
-const LEVS = [3, 5, 10];
-function runAll(p: Params, levs = LEVS): Episode[] {
-  const out: Episode[] = [];
-  for (const ev of completeEvents) {
-    const ms = markets.filter((m) => m.event === ev), start = Math.min(...ms.map((m) => m.open)), horizon = eventMeta.get(ev)!.horizon;
-    // entries at 12:00 UTC each day from the day after the event opens until 2 days before the horizon
-    const day0 = Math.floor(start / 86400) * 86400 + 86400 + 12 * 3600;
-    for (let t = day0; t < horizon - 2 * 86400; t += 86400) for (const L of levs) {
-      const e = runEpisode(prep, ms, books, ev, horizon, t, L, p); if (e) out.push(e);
-    }
-  }
-  return out;
-}
 const episodes = runAll(DEFAULTS);
 
 /* ---- aggregation ---- */
@@ -148,13 +103,78 @@ const featured = FEATURED_RULES.map((f) => { const e = f.pick(); return e ? { ke
 
 /* ---- sensitivity (5x, all episodes) ---- */
 const sensitivity: any[] = [];
-for (const [label, tap, fill, dep] of [["instant (0s)", 0, 0, 0], ["fast (15s)", 5, 3, 7], ["default (35s)", 20, 5, 10], ["slow (2 min)", 60, 20, 40], ["very slow (5 min)", 180, 40, 80], ["15 min", 600, 100, 200]] as [string, number, number, number][]) {
+for (const [label, tap, fill, dep] of [["instant (0s)", 0, 0, 0], ["fast (15s)", 5, 3, 7], ["default (35s)", 20, 5, 10], ["slow (2 min)", 60, 20, 40], ["very slow (5 min)", 180, 40, 80], ["15 min", 600, 100, 200], ["1 hour", 2400, 400, 800], ["6 hours", 15000, 2400, 4200], ["12 hours", 30000, 4800, 8400], ["24 hours", 60000, 9600, 16800], ["36 hours", 90000, 14400, 25200]] as [string, number, number, number][]) {
   for (const slip of [0, 0.02, 0.05]) {
     const eps = runAll({ ...DEFAULTS, tapSec: tap, fillSec: fill, depositSec: dep, saleSlippage: slip }, [5]);
     const s = summarize(eps);
     sensitivity.push({ latency: label, totalLatencySec: tap + fill + dep, saleSlippage: slip, episodes: s.episodes, noHedgeLiquidated: s.noHedgeLiquidated, airbagAvoided: s.avoided.airbag, marginAvoided: s.avoided.margin, avgWealth: s.avgFinalWealth, tooLate: s.outcomes["too_late_liquidated"] ?? 0, rescuedSurvived: s.outcomes["rescued_survived"] ?? 0 });
   }
 }
+
+/* ---- robustness grid (all leverages) ---- */
+const metrics = (eps: Episode[]) => { const s = summarize(eps); return { episodes: s.episodes, matched: s.matched, noHedgeLiquidated: s.noHedgeLiquidated, avoided: s.avoided, liquidatedByArm: s.liquidatedByArm, avgFinalWealth: s.avgFinalWealth }; };
+const GRID: { id: string; group: string; label: string; p: Partial<Params> }[] = [
+  { id: "headline", group: "Method", label: "Headline (corrected): strict alignment, 60 s quote and sale-bid freshness, 3.5 bps taker fee", p: {} },
+  { id: "legacy", group: "Method", label: "As first published: 24 h quote freshness, no sale-bid age check, lookahead-prone alignment, no fee", p: { ...LEGACY_PARAMS } },
+  { id: "fresh-15m", group: "Quote freshness", label: "Quotes and sale bid at most 15 min old", p: { maxQuoteAgeSec: 900, maxSaleBidAgeSec: 900 } },
+  { id: "fresh-5m", group: "Quote freshness", label: "Quotes and sale bid at most 5 min old", p: { maxQuoteAgeSec: 300, maxSaleBidAgeSec: 300 } },
+  { id: "fresh-24h", group: "Quote freshness", label: "Quotes up to 24 h old (original allowance), sale bid still at most 60 s", p: { maxQuoteAgeSec: 86400 } },
+  { id: "fill-50", group: "Executable depth", label: "Only 50% of the contracts can be sold at the observed bid", p: { saleFillFraction: 0.5 } },
+  { id: "fill-25", group: "Executable depth", label: "Only 25% can be sold", p: { saleFillFraction: 0.25 } },
+  { id: "fill-10", group: "Executable depth", label: "Only 10% can be sold", p: { saleFillFraction: 0.1 } },
+  { id: "slip-2c", group: "Slippage", label: "2c worse than the observed ask on entry and 2c worse than the observed bid on sale", p: { buySlippage: 0.02, saleSlippage: 0.02 } },
+  { id: "slip-5c", group: "Slippage", label: "5c worse on entry and on sale", p: { buySlippage: 0.05, saleSlippage: 0.05 } },
+  { id: "pessimistic", group: "Combined", label: "Pessimistic: 50% sellable, 2c slippage each way, 60 s freshness, 50% liquidation residual", p: { saleFillFraction: 0.5, buySlippage: 0.02, saleSlippage: 0.02, liqResidualFraction: 0.5 } },
+  { id: "resid-50", group: "Liquidation residual", label: "Trader keeps only 50% of the equity-at-liquidation-price", p: { liqResidualFraction: 0.5 } },
+  { id: "resid-0", group: "Liquidation residual", label: "Trader keeps nothing after liquidation", p: { liqResidualFraction: 0 } },
+  { id: "nofee", group: "Fees", label: "No perp fee (to isolate the fee effect)", p: { perpTakerFeeBps: 0 } },
+  { id: "expiry-independent", group: "Expiry comparator", label: "Expiry hedge picks its own $5-grid strike and own alert (no dependence on a matched touch contract)", p: { expiryMode: "independent" } },
+];
+const robustness = GRID.map((g) => { const eps = runAll({ ...DEFAULTS, ...g.p }); const o: Record<string, ReturnType<typeof metrics>> = {}; for (const L of LEVS) o[`${L}x`] = metrics(eps.filter((e) => e.leverage === L)); return { id: g.id, group: g.group, label: g.label, byLeverage: o }; });
+const legacyEpisodes = runAll({ ...LEGACY_PARAMS });
+const legacyMethod: Record<string, ReturnType<typeof summarize>> = {}; for (const L of LEVS) legacyMethod[`${L}x`] = summarize(legacyEpisodes.filter((e) => e.leverage === L));
+
+/* ---- alert lead time: how long BEFORE the baseline liquidation does the rescue alert fire? ---- */
+const q = (a: number[], f: number) => (a.length ? a[Math.min(a.length - 1, Math.floor(f * (a.length - 1)))] : null);
+const leadTimes: Record<string, unknown> = {};
+for (const L of LEVS) {
+  const eps = episodes.filter((e) => e.leverage === L && !alive(e.none));
+  const withAlert = eps.filter((e) => e.airbag.alertTs !== null && e.none.liquidatedAt !== null);
+  const leads = withAlert.map((e) => Math.round((e.none.liquidatedAt! - e.airbag.alertTs!) / 60)).sort((a, b) => a - b);
+  const rescued = eps.filter((e) => e.airbag.outcome === "rescued_survived").map((e) => Math.round((e.none.liquidatedAt! - e.airbag.alertTs!) / 60)).sort((a, b) => a - b);
+  const lateEps = eps.filter((e) => e.airbag.outcome === "rescued_then_liquidated" || e.airbag.outcome === "too_late_liquidated");
+  leadTimes[`${L}x`] = {
+    baselineLiquidations: eps.length, withAlertBeforeLiquidation: withAlert.length, noAlert: eps.length - withAlert.length,
+    leadMinutes: { min: leads[0] ?? null, p25: q(leads, 0.25), median: q(leads, 0.5), p75: q(leads, 0.75), max: leads[leads.length - 1] ?? null },
+    rescuedLeadMinutes: { min: rescued[0] ?? null, median: q(rescued, 0.5), max: rescued[rescued.length - 1] ?? null, n: rescued.length },
+    airbagStillLiquidatedAfterAlert: lateEps.length,
+    outcomesAmongBaselineLiquidations: eps.reduce((m: Record<string, number>, e) => ((m[e.airbag.outcome] = (m[e.airbag.outcome] ?? 0) + 1), m), {}),
+  };
+}
+
+/* ---- clustering: overlapping episodes ---- */
+const byEvent = completeEvents.map((ev) => {
+  const e5 = episodes.filter((e) => e.event === ev && e.leverage === 5), nl = e5.filter((e) => !alive(e.none));
+  return { event: ev, episodes5x: e5.length, noHedgeLiquidated5x: nl.length, airbagAvoided5x: nl.filter((e) => alive(e.airbag)).length, marginAvoided5x: nl.filter((e) => alive(e.margin)).length };
+});
+const overlap = {
+  entryCadence: "one entry per day at 12:00 UTC (NOT every 12 hours), from the day after an event opens until 2 days before its horizon",
+  episodesPerLeverage: episodes.filter((e) => e.leverage === 5).length, independentMonths: completeEvents.length,
+  monthsWithAnyBaselineLiquidation5x: byEvent.filter((b) => b.noHedgeLiquidated5x > 0).length,
+  note: "Episodes within one month share the same horizon, strike set and most of the SOL path, so they are strongly dependent. Treat the evidence as roughly one observation per month (9), and the 21 liquidated 5x episodes as coming from the few months listed in byEvent, not as 21 independent trials.",
+  byEvent,
+};
+
+/* ---- data quality (forward-filling and quote age) ---- */
+const ageBuckets = { le60s: 0, le5m: 0, le1h: 0, le24h: 0, older: 0, none: 0 };
+for (const e of episodes.filter((x) => x.leverage === 5)) for (const m of markets.filter((mm) => mm.open <= e.entryTs && e.entryTs < mm.close)) {
+  const a = books.get(m.ticker)!.askClose(e.entryTs); if (!a) ageBuckets.none++; else if (a.ageSec <= 60) ageBuckets.le60s++; else if (a.ageSec <= 300) ageBuckets.le5m++; else if (a.ageSec <= 3600) ageBuckets.le1h++; else if (a.ageSec <= 86400) ageBuckets.le24h++; else ageBuckets.older++;
+}
+const dataQuality = {
+  solMinutesObserved: minutesRaw.length, solMinutesAfterDensify: prep.minutes.length, solMinutesForwardFilled: prep.minutes.length - minutesRaw.length,
+  solForwardFillNote: "Missing Coinbase minutes are filled flat at the previous close (no wick is invented, but a real low inside a gap would be missed).",
+  kalshiAskAgeAtEntry: { pairs: Object.values(ageBuckets).reduce((a, b) => a + b, 0), ...ageBuckets, note: "Age of the last observed yes-ask for each (entry, open strike) pair at 5x entries. Kalshi candles are sparse; a null field means no observation and is carried forward only up to the freshness limit." },
+};
 
 /* ---- all-episode table (compact) ---- */
 const compact = episodes.map((e) => ({
@@ -176,7 +196,7 @@ const result = {
     modelled: ["Expiry hedge prices (zero-drift lognormal digital, trailing 14-day realized volatility, ±2c spread) — Kalshi publishes no monthly 'SOL above X at month end' history", "Order depth: only top-of-book is observed. Entry assumes the observed ask_high fills the whole size; sales assume the observed bid_low fills the whole size", "Latency: user tap 20s + fill 5s + deposit 10s are ASSUMPTIONS, not measurements (sensitivity grid below)", "Phoenix liquidation: documented margin formula with Coinbase prices, not Phoenix's mark price; funding ignored"],
     touchProxy: "Kalshi decides touches on CF Benchmarks SOLUSD_RTI trimmed means. Coinbase is used for the price path; the actual Kalshi close time (when it counted the touch) is read from the market itself.",
   },
-  summary: byLeverage, months: monthTable, featured, sensitivity, episodes: compact,
+  summary: byLeverage, legacyMethod, robustness, leadTimes, overlap, dataQuality, months: monthTable, featured, sensitivity, episodes: compact,
 };
 mkdirSync("public", { recursive: true });
 writeFileSync("public/replay.json", JSON.stringify(result));

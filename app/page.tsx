@@ -41,9 +41,9 @@ export default function Home() {
       <section id="markets" className="space-y-10"><Reveal><Head eyebrow="Real prices · read only" sub="These are the Kalshi “how low will SOL get this month” contracts Airbag prices your protection with.">The contracts under <em>your</em> liquidation.</Head></Reveal><Reveal delay={80}><MarketsStrip /></Reveal></section>
 
       <section id="replay" className="space-y-12">
-        <Reveal><Head eyebrow="Wick Replay · model-priced simulation" sub="245 historical entries per leverage, same $33 budget, same price path. Misses included.">Did it actually <em>help?</em></Head></Reveal>
+        <Reveal><Head eyebrow="Wick Replay · model-priced simulation" sub="245 daily historical entries per leverage, same $33 budget, same price path. Misses and stress tests included.">Did it actually <em>help?</em></Head></Reveal>
         <Reveal delay={80}><ReplayBars /></Reveal>
-        <Reveal delay={120}><p className="max-w-3xl text-lg leading-relaxed">At 5× Airbag cut liquidations from 21 to 7, better than a margin top-up (16). At 10× the top-up wins (61 vs 92) and Airbag only trims 96 to 92. Its average final value is lower in every row because the premium is a real cost.</p>
+        <Reveal delay={120}><p className="max-w-3xl text-lg leading-relaxed">At 5× Airbag avoided 8 of 21 baseline liquidations, margin top-up 5. At 10× the top-up is far better (37 vs 3 of 97). At 3× there is almost nothing to avoid (1 liquidation). If only half the contracts can be sold at the observed bid, Airbag falls to 4 at 5× (below margin). These are simulated, overlapping episodes from about 9 months, not proof of live performance. Average final value is lower in most rows because the premium is a real cost.</p>
           <Link href="/replay" className={`${btnS} mt-6`}>Explore the full replay</Link></Reveal>
       </section>
 

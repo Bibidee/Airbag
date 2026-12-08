@@ -45,7 +45,7 @@ export default function ReplayView() {
       <section>
         <p className="num text-xs uppercase tracking-widest text-ink-3">Wick Replay · 2026 backtest · real prices</p>
         <h1 className="disp mt-1 text-4xl leading-[1.05] sm:text-5xl">Did it actually help?<br /><span className="text-signal-ink">Sometimes. Here is every miss.</span></h1>
-        <p className="mt-3 max-w-2xl text-ink-2">{d.params.notional ? `A $${d.params.notional} SOL long` : "A SOL long"} opened at every 12-hour mark in each 2026 monthly Kalshi “how low will SOL get” series; four arms, the same ${d.params.budget} budget, the same sell-before-touch rule. Nothing here is cherry-picked: totals are over every episode, and the featured cases below follow a published selection rule.</p>
+        <p className="mt-3 max-w-2xl text-ink-2">{d.params.notional ? `A $${d.params.notional} SOL long` : "A SOL long"} opened once a day (12:00 UTC) in each 2026 monthly Kalshi “how low will SOL get” series; four arms, the same ${d.params.budget} budget, the same sell-before-touch rule. Nothing here is cherry-picked: totals are over every episode, and the featured cases below follow a published selection rule.</p>
         <div className="mt-4 flex flex-wrap gap-1.5 text-xs">{d.labels.real.slice(0, 3).map((l: string) => <span key={l} className="rounded-full bg-safe-bg px-2.5 py-1 text-safe">REAL · {l.split("(")[0].trim()}</span>)}<span className="rounded-full bg-model-bg px-2.5 py-1 text-model">MODEL · expiry-hedge prices</span><span className="rounded-full bg-model-bg px-2.5 py-1 text-model">ASSUMED · latency {d.params.tapSec + d.params.fillSec + d.params.depositSec}s</span></div>
       </section>
 
@@ -117,8 +117,20 @@ export default function ReplayView() {
           <tbody>{d.sensitivity.map((r: any, i: number) => (<tr key={i} className="border-t border-line"><td className="p-3">{r.latency}</td><td className="num">{(r.saleSlippage * 100).toFixed(0)}c</td><td className="num">{r.airbagAvoided}/{r.noHedgeLiquidated}</td><td className="num">{r.marginAvoided}/{r.noHedgeLiquidated}</td><td className="num">{r.tooLate}</td><td className="num">{usd(r.avgWealth.airbag)}</td></tr>))}</tbody></table></div>
       </section>
 
+      <section aria-labelledby="stress"><h2 id="stress" className="disp text-2xl">Stress tests (5x, all {d.robustness[0].byLeverage["5x"].episodes} episodes)</h2>
+        <p className="mt-1 text-sm text-ink-2">The headline is the first row. “As first published” is our earlier method, which used 24 h quote freshness, no sale-bid age check, lookahead-prone entry alignment and no fee. The corrected method is weaker for Airbag, and thinner executable depth weakens it further.</p>
+        <div className="mt-3 overflow-x-auto rounded-2xl border border-line bg-card"><table className="w-full min-w-[560px] text-sm"><caption className="sr-only">Robustness scenarios at 5x</caption><thead><tr className="text-left text-xs text-ink-3"><th className="p-3 font-medium">Scenario</th><th className="font-medium">Airbag avoided</th><th className="font-medium">Margin avoided</th><th className="font-medium">Expiry (model)</th></tr></thead>
+          <tbody>{d.robustness.map((r: any) => { const x = r.byLeverage["5x"]; return (<tr key={r.id} className="border-t border-line"><td className="p-3">{r.label}</td><td className="num">{x.avoided.airbag}/{x.noHedgeLiquidated}</td><td className="num">{x.avoided.margin}/{x.noHedgeLiquidated}</td><td className="num">{x.avoided.expiryModel}/{x.noHedgeLiquidated}</td></tr>); })}</tbody></table></div>
+      </section>
+
+      <section aria-labelledby="lead" className="space-y-2"><h2 id="lead" className="disp text-2xl">Lead time and overlap</h2>
+        <p className="text-sm text-ink-2">At 5x, {d.leadTimes["5x"].withAlertBeforeLiquidation} of {d.leadTimes["5x"].baselineLiquidations} baseline liquidations had an alert first; the shortest alert-to-liquidation gap was {Math.round(d.leadTimes["5x"].leadMinutes.min / 60 * 10) / 10} h (median {Math.round(d.leadTimes["5x"].leadMinutes.median / 60)} h). Those liquidations are slow grinds, which is why 0 s to 15 min of latency changes nothing above. The replay contains no flash wick, so it says nothing about how fast a rescue must be.</p>
+        <p className="text-sm text-ink-2">{d.overlap.note} Entries are {d.overlap.entryCadence}. Only {d.overlap.monthsWithAnyBaselineLiquidation5x} of {d.overlap.independentMonths} months had any 5x liquidation.</p>
+        <p className="text-sm text-ink-2">Live sizing (cover to a target liquidation price) differs from the replay's fixed ${d.params.budget} budget, so live purchase sizes will not match these rows.</p>
+      </section>
+
       <section aria-labelledby="lim" className="rounded-2xl border border-line bg-card p-5"><h2 id="lim" className="disp text-2xl">What this replay cannot tell you</h2>
-        <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-ink-2">{d.labels.modelled.map((l: string) => <li key={l}>{l}</li>)}<li>{d.labels.touchProxy}</li><li>One year, three leverage levels, one asset. The 10x result is bad for Airbag: positions that close to liquidation leave no strike with room to buy.</li></ul>
+        <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-ink-2">{d.labels.modelled.map((l: string) => <li key={l}>{l}</li>)}<li>{d.labels.touchProxy}</li><li>About nine months, three leverage levels, one asset. The 10x result is bad for Airbag: positions that close to liquidation leave no strike with room to buy.</li><li>Funding is not modelled, the liquidation fee is undocumented, and Phoenix may liquidate only part of a position.</li><li>This replay does not prove execution speed, executable liquidity, or that a live rescue would work.</li></ul>
         <p className="num mt-3 break-all text-[11px] text-ink-3">Regenerate: <code>npm run replay</code> · input hash {d.inputs.sha256["data/kalshi/markets.json"].slice(0, 16)}… (full list in /replay.json)</p>
         <a href="/replay.json" className="mt-2 inline-block text-sm underline underline-offset-4">Download replay.json</a>
       </section>
