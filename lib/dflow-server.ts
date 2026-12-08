@@ -27,7 +27,7 @@ export async function probeDflow(): Promise<DflowStatus> {
   } catch (e) { metaDetail = `Prediction Markets Metadata API not reachable: ${(e as Error).message}`; }
   const live = tradeOk && quoteOk && metaOk;
   return { tradeApi: { ok: tradeOk, latencyMs: latency, detail: tradeDetail }, quote: { ok: quoteOk, detail: quoteDetail }, metadataApi: { ok: metaOk, detail: metaDetail }, liveTradingEnabled: live,
-    reason: live ? null : !metaOk ? "The DFlow prediction-market metadata API (dev-prediction-markets-api.dflow.net) is not reachable from our servers, and DFlow's current public docs (pond.dflow.net/llms.txt, checked 2026-12-08) list no prediction-markets endpoint, so Kalshi outcome-token mints cannot be verified. Live buy/sell is disabled; nothing is simulated." : "DFlow trade routing could not be verified.", checkedAt };
+    reason: live ? null : !metaOk ? "Live purchase is unavailable. Solflare reported on 3 Jul 2026 (updated 7 Jul) that Kalshi restricted API access to DFlow, the provider of Kalshi outcome tokens; DFlow's current API index (pond.dflow.net/llms.txt) lists no prediction-markets endpoint and the metadata host does not resolve from our servers. Airbag cannot verify outcome-token mints, so buy/sell is off and nothing is simulated. See docs/dflow-situation.md." : "DFlow trade routing could not be verified.", checkedAt };
 }
 
 export async function getOutcomeInfo(ticker: string): Promise<OutcomeInfo> {

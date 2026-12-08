@@ -1,0 +1,198 @@
+{
+ "fetchedAt": "2026-12-08T07:56:41.379510Z",
+ "source": "GET https://api.jup.ag/prediction/v1/events/POLY-1488036?includeMarkets=true (keyless, read-only, public)",
+ "note": "Evidence snapshot for docs/dflow-situation.md. NOT used by the app. Prices are USD micro-units (500000 = $0.50).",
+ "eventId": "POLY-1488036",
+ "title": "What price will Solana hit in December?",
+ "tags": [
+  "crypto",
+  "solana",
+  "monthly",
+  "hit-price",
+  "crypto-prices",
+  "recurring"
+ ],
+ "markets": [
+  {
+   "marketId": "POLY-7494928",
+   "title": "\u2193 50",
+   "status": "open",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 500000,
+   "sellYesPriceUsd": 460000,
+   "volume": 16932
+  },
+  {
+   "marketId": "POLY-7580710",
+   "title": "\u2191 70",
+   "status": "open",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 470000,
+   "sellYesPriceUsd": 370000,
+   "volume": 3749
+  },
+  {
+   "marketId": "POLY-7494923",
+   "title": "\u2191 80",
+   "status": "open",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 230000,
+   "sellYesPriceUsd": 140000,
+   "volume": 10867
+  },
+  {
+   "marketId": "POLY-7494930",
+   "title": "\u2193 40",
+   "status": "open",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 218000,
+   "sellYesPriceUsd": 141000,
+   "volume": 9107
+  },
+  {
+   "marketId": "POLY-7494922",
+   "title": "\u2191 90",
+   "status": "open",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 140000,
+   "sellYesPriceUsd": 60000,
+   "volume": 11185
+  },
+  {
+   "marketId": "POLY-7494921",
+   "title": "\u2191 100",
+   "status": "open",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 73000,
+   "sellYesPriceUsd": 14000,
+   "volume": 9120
+  },
+  {
+   "marketId": "POLY-7494931",
+   "title": "\u2193 30",
+   "status": "open",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 67000,
+   "sellYesPriceUsd": 37000,
+   "volume": 18852
+  },
+  {
+   "marketId": "POLY-7494935",
+   "title": "\u2193 10",
+   "status": "open",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 64000,
+   "sellYesPriceUsd": 8000,
+   "volume": 0
+  },
+  {
+   "marketId": "POLY-7494920",
+   "title": "\u2191 110",
+   "status": "open",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 51000,
+   "sellYesPriceUsd": 8000,
+   "volume": 6906
+  },
+  {
+   "marketId": "POLY-7494933",
+   "title": "\u2193 20",
+   "status": "open",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 51000,
+   "sellYesPriceUsd": 11000,
+   "volume": 2116
+  },
+  {
+   "marketId": "POLY-7494919",
+   "title": "\u2191 120",
+   "status": "open",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 42000,
+   "sellYesPriceUsd": 6000,
+   "volume": 100
+  },
+  {
+   "marketId": "POLY-7494918",
+   "title": "\u2191 130",
+   "status": "open",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 36000,
+   "sellYesPriceUsd": 4000,
+   "volume": 150
+  },
+  {
+   "marketId": "POLY-7494917",
+   "title": "\u2191 140",
+   "status": "open",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 35000,
+   "sellYesPriceUsd": 3000,
+   "volume": 0
+  },
+  {
+   "marketId": "POLY-7494916",
+   "title": "\u2191 150",
+   "status": "open",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 27000,
+   "sellYesPriceUsd": 3000,
+   "volume": 24
+  },
+  {
+   "marketId": "POLY-7494915",
+   "title": "\u2191 160",
+   "status": "open",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 18000,
+   "sellYesPriceUsd": 2000,
+   "volume": 658
+  },
+  {
+   "marketId": "POLY-7494926",
+   "title": "\u2193 60",
+   "status": "closed",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 0,
+   "sellYesPriceUsd": 0,
+   "volume": 3543
+  },
+  {
+   "marketId": "POLY-7494924",
+   "title": "\u2193 70",
+   "status": "closed",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 0,
+   "sellYesPriceUsd": 0,
+   "volume": 211
+  },
+  {
+   "marketId": "POLY-7561668",
+   "title": "\u2191 70",
+   "status": "closed",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 0,
+   "sellYesPriceUsd": 0,
+   "volume": 29
+  },
+  {
+   "marketId": "POLY-7638742",
+   "title": "\u2193 60",
+   "status": "closed",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 0,
+   "sellYesPriceUsd": 0,
+   "volume": 7
+  },
+  {
+   "marketId": "POLY-7612131",
+   "title": "\u2191 60",
+   "status": "closed",
+   "closeTime": 1798779600,
+   "buyYesPriceUsd": 0,
+   "sellYesPriceUsd": 0,
+   "volume": 0
+  }
+ ],
+ "rulesPrimary_example": "This market will immediately resolve to \"Yes\" if any Binance 1 minute candle for SOL/USDT during the month specified in the title (from 00:00 AM ET on the first day to 11:59 PM ET on the last), has a final Low price equal to or lower than the price specified in the title. Otherwise, this market will resolve to \"No.\"\n\nThe resolution source for this market is Binance, specifically the SOL/USDT Low prices available at https://www.binance.com/en/trade/SOL_USDT, with the chart settings on \"1m\" for one-minute candles selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance SOL/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market."
+}

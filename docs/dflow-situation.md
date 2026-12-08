@@ -1,0 +1,41 @@
+# The DFlow / Kalshi situation (verified 8 Dec 2026)
+
+**Short version.** Airbag's intended live purchase route (Kalshi KXSOLMINMON touch contracts through DFlow) is not currently available.
+This is an upstream access decision, not a rate-limit or a bug on our side. Airbag keeps everything that is real
+(Phoenix reads, live Kalshi order books, replay) and a clearly labelled sandbox. No live purchase exists.
+
+## What the primary sources say
+
+| Source | What it says | Checked |
+|---|---|---|
+| Solflare, "An Update on Prediction Markets in Solflare" (https://www.solflare.com/blog/solflare-prediction-markets-temporary-pause/), published 3 Jul 2026, updated 7 Jul 2026 | "Kalshi, the underlying predictions platform, has restricted API access to DFlow, the provider powering our current Prediction Markets integration. That restriction makes it impossible to support normal Prediction Markets functionality inside Solflare, so we've disabled new position buys while we work on a resolution." They are "evaluating different Prediction Markets providers". | fetched and read 8 Dec 2026 |
+| DFlow API index (https://pond.dflow.net/llms.txt) | 74 entries; the word "prediction" appears 0 times; no Kalshi/outcome-token/metadata endpoint listed. | 8 Dec 2026 |
+| `dev-prediction-markets-api.dflow.net` | No DNS answer from this environment or from Vercel ("fetch failed"). | 8 Dec 2026 (twice) |
+| DFlow Trade API (`dev-quote-api.dflow.net`) | Reachable; an unrelated USDC to SOL quote works. This proves nothing about outcome tokens. | 8 Dec 2026 |
+| Jupiter docs (developers.jup.ag/docs/prediction; docs.jup.ag/user-docs/trade/predict/*) | Zero mentions of Kalshi in these pages. Markets are "mainly Polymarket" plus Jupiter Forecast short-duration markets. Buy orders from United States, South Korea and Australia IP addresses are rejected (`unsupported_region`). Production use needs an API key. We did not find a Jupiter statement that "Kalshi buys are disabled"; Jupiter's current pages simply no longer describe a Kalshi route. | 8 Dec 2026 |
+| World (https://world.xyz) | A single-page app; its docs host (docs.world.xyz) is not reachable from this environment. Press coverage (not primary) describes short-duration BTC up/down and sports markets at launch. We could not establish a SOL price-touch market, its rules, an API, or permissions. **Not established.** | 8 Dec 2026 |
+
+## Is there a legitimate live route for the same mechanism?
+
+**Not one we can claim.** The closest real candidate we found is Jupiter's prediction API listing a **Polymarket-sourced**
+event, "What price will Solana hit in December?" (`POLY-1488036`, snapshot in `docs/evidence/jupiter-sol-hit-december-snapshot.json`).
+It has "down to $X" markets with live buy/sell prices. It is **not** the same contract and must not be substituted silently:
+
+| | Kalshi KXSOLMINMON (the product's basis, and the replay's) | Jupiter / Polymarket "SOL hit" (candidate) |
+|---|---|---|
+| Resolves Yes if | the trimmed mean of CF SOLUSD_RTI at any minute is below the strike | any Binance SOL/USDT **1-minute candle low** in the calendar month (ET) is at or below the strike |
+| Reference price | CF Benchmarks SOLUSD_RTI (trimmed) | Binance SOL/USDT single exchange |
+| Window | to 2027-01-01 | calendar month (December 2026) |
+| Access | Kalshi restricted DFlow's API (Solflare notice) | Jupiter API: key needed for production; **buys rejected from US/KR/AU IPs** (so not from our US-hosted server); 2% Jupiter builder fee on buys and sells (Polymarket-sourced) |
+| Selling | via DFlow outcome tokens (unavailable) | docs: market sell at current bid, or limit sell |
+| Replay evidence | exists (real Kalshi history) | none: different basis risk (Binance low vs RTI), no committed history |
+
+Adopting it would change the financial mechanism (different oracle, window and fee) and invalidate the replay evidence for it,
+and it needs a Jupiter API key, region handling, a wallet transaction flow we have not built, and a real-money test only the
+owner can authorise. **We did not integrate it.** It is documented here as a possible follow-up for the owner to decide.
+
+## What Airbag does about it
+* Live purchase is **off** and the UI says so. No fill is ever simulated in live mode.
+* `/status` reports the DFlow probe result and, since 8 Dec 2026, this explanation.
+* The Demo (scripted) and Wick Replay (real Kalshi history, model-priced expiry) are unaffected and labelled.
+* No provider restriction is bypassed. No real-money trade has been made.

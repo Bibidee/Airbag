@@ -79,6 +79,9 @@ test("status page probes integrations and states the DFlow limitation honestly",
 test("API input validation and rate-limited proxies reject bad input", async ({ request }) => {
   expect((await request.get("/api/phoenix/trader?authority=not-a-key")).status()).toBe(400);
   expect((await request.get("/api/dflow/order-status?signature=x")).status()).toBe(400);
+  // the client can no longer choose arbitrary mints: only a verified KXSOLMINMON ticker + side + wallet + amount are accepted
+  expect((await request.get("/api/dflow/order?inputMint=So11111111111111111111111111111111111111112&outputMint=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v&amount=1")).status()).toBe(400);
+  expect((await request.get("/api/dflow/order?ticker=EVIL-TICKER&side=buy&userPublicKey=6qmpC6JnxSQiEpGyqjhDX9JupB6amm55jBZf2iJrssuv&amount=1000000")).status()).toBe(400);
   const rpc = await request.post("/api/rpc", { data: { jsonrpc: "2.0", id: 1, method: "requestAirdrop", params: [] } });
   expect(rpc.status()).toBeGreaterThanOrEqual(400);
   const body = await (await request.get("/")).text();
