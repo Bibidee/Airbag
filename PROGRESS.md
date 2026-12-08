@@ -27,3 +27,8 @@ Owner: personal review and hackathon submission. Merge: `main` is an ancestor of
 * Verified from fra1 on real data without signing: markets, orderbooks, buy build, guard, simulation, Phoenix deposit build. NOT run with real funds: wallet signing, sell, deposit. No real-money rescue has occurred.
 * Different contract from the Kalshi one (resolves on Binance SOL/USDT 1-minute low). The replay is Kalshi-based and does not describe it. Coverage: strikes $10-$50, so liquidation below roughly $48.
 * New env vars: `JUPITER_API_KEY`, `JUPITER_PROGRAM_IDS`, `JUPITER_COSIGNERS`, `JUPITER_ORDER_CAP_USDC_MICRO`. 171 unit tests, 18 browser tests passing.
+
+## Wicklift rebrand + execution hardening (8 Dec 2026)
+* Renamed Airbag → Wicklift across code, files, storage keys, docs, favicon. Remaining "Airbag" strings are only the GitHub repo URL and working branch name (not renamed; renaming would break this session's push target and the Vercel git link). Rename the repo in GitHub settings when convenient.
+* Vercel project renamed `wicklift`; production deployment dpl_HyNHq8rzeLTAGWRnsZB8GEbb9nTS (commit 472f01a) READY at https://the-wicklift.vercel.app. Verified via Vercel fetch: `/api/status` 200, `/plan` 200, `/api/jupiter/markets` 200 with live Jupiter books. The old the-airbag.vercel.app alias still points at this deployment.
+* Not verified with real funds: wallet signing, Jupiter sell proceeds currency, swap simulation, Phoenix mainnet deposit. See docs/mainnet-roundtrip.md. LiteSVM evidence: docs/evidence/litesvm-run.json (localnet, test funds).
