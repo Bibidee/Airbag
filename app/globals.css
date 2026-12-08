@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f3efe6;
+  --color-paper-2: #ebe6da;
+  --color-card: #fbf9f4;
+  --color-ink: #17150f;
+  --color-ink-2: #4a463b;
+  --color-ink-3: #7a7566;
+  --color-line: #d9d2c1;
+  --color-signal: #ff4d1c;      /* deploy / airbag */
+  --color-signal-ink: #b52a05;
+  --color-safe: #0d7a5f;
+  --color-safe-bg: #dcefe6;
+  --color-danger: #c4271b;
+  --color-danger-bg: #f7dcd7;
+  --color-warn: #9a6a00;
+  --color-warn-bg: #f5e8c4;
+  --color-model: #5b4bb5;       /* model-priced / assumption */
+  --color-model-bg: #e6e1f6;
+  --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  --font-sans: ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+
+:root { color-scheme: light; }
+html { background: var(--color-paper); }
+body { font-family: var(--font-sans); color: var(--color-ink); background: var(--color-paper); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.disp { font-family: var(--font-display); letter-spacing: -0.015em; }
+.tick { background-image: repeating-linear-gradient(90deg, var(--color-line) 0 1px, transparent 1px 8px); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; } }
+@keyframes inflate { 0% { transform: scale(0.6); opacity: 0 } 60% { transform: scale(1.06) } 100% { transform: scale(1); opacity: 1 } }
+.inflate { animation: inflate 420ms cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(255,77,28,.45) } 100% { box-shadow: 0 0 0 14px rgba(255,77,28,0) } }
+.pulse { animation: pulse-ring 1.6s ease-out infinite; }

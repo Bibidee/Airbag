@@ -1,0 +1,25 @@
+import type { Metadata, Viewport } from "next";
+import "./globals.css";
+import { Nav } from "@/components/Nav";
+
+export const metadata: Metadata = {
+  title: "Airbag — liquidation protection for Solana perps, priced by prediction markets",
+  description: "Contingent margin for Phoenix SOL longs, paid for with Kalshi “how low will SOL get” contracts. Noncustodial. Every number has a replay.",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://airbag.vercel.app"),
+};
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#f3efe6" };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body className="min-h-dvh">
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-ink focus:px-3 focus:py-2 focus:text-paper">Skip to content</a>
+        <Nav />
+        <main id="main" className="mx-auto w-full max-w-6xl px-4 pb-24 pt-4 sm:px-6">{children}</main>
+        <footer className="mx-auto max-w-6xl border-t border-line px-4 py-8 text-xs text-ink-3 sm:px-6">
+          <p className="max-w-3xl leading-relaxed">Airbag is contingent margin, not a guarantee. It can fail if the price gaps, liquidity is thin, an oracle differs from Kalshi’s index, or transactions are delayed. Noncustodial: every transaction is signed by your own wallet. Not financial advice. Open source (MIT). Not independently audited.</p>
+        </footer>
+      </body>
+    </html>
+  );
+}
