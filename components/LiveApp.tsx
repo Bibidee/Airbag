@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWallet } from "./WalletProvider";
 import { pickStrike, sizeCover, type StrikeQuote } from "@/lib/airbag";
 import { microFromNumber } from "@/lib/money";
+import LiveProtect from "./LiveProtect";
 import { Card, Gauge, PositionCard, QuoteCard, Row, Tag, usd } from "./AirbagParts";
 
 const BUDGET = microFromNumber(33);
@@ -47,6 +48,8 @@ export default function LiveApp() {
   const pick = useMemo(() => pos ? pickStrike(pos.liqPrice, quotes, { markPrice: trader.price.price, nowMs: now }) : null, [pos, quotes, trader, now]);
   const size = useMemo(() => pos && pick?.ok ? sizeCover({ position: pos.perp, strike: pick.strike, targetLiq: pick.strike.strikeUsd * 0.85, maxBudget: BUDGET }) : null, [pos, pick]);
   const dfl = mk?.dflow;
+  const [jup, setJup] = useState<any>(null);
+  useEffect(() => { fetch("/api/jupiter/markets").then((r) => r.json()).then(setJup).catch(() => {}); }, []);
   const mkAge = mk ? now - mk.fetchedAt + (mk.listAgeMs ?? 0) : 0;
 
   return (
@@ -85,14 +88,8 @@ export default function LiveApp() {
               <p className="mt-1 text-xs text-ink-3">{trader.price.isMark ? "Price shown is Phoenix's mark price" : <b className="text-warn">Mark price unavailable: showing the last trade print, which can differ from the mark.</b>} About {Math.round((now - trader.at + trader.price.ageMs) / 1000)}s old. Liquidation distance is an estimate from Phoenix's own liquidation price.</p></Card>
           </div>
           <div className="space-y-5">
-            <QuoteCard pick={pick} size={size} perp={pos.perp} ageMs={mkAge} stale={mk?.listStale} tag={<Tag kind="real">Kalshi book · estimate</Tag>} />
-            <Card title="Buying protection">
-              <div role="status" className="rounded-xl bg-warn-bg p-3 text-sm text-warn"><b>Purchase is not available in this build.</b>
-                <span className="mt-1 block">Airbag does not yet have a connected transaction flow: it cannot build, sign or submit a purchase, a sale or a Phoenix deposit from this page, whatever the provider probe says.</span>
-                <span className="mt-1 block text-xs">{dfl?.liveTradingEnabled ? "The provider probe reports the DFlow routes as reachable, but that alone does not establish a verified, permitted market." : (dfl?.reason ?? "Checking DFlow…")}</span>
-                <span className="mt-1 block text-xs">Nothing is simulated here. Try the <a className="underline" href="/demo">Demo</a> (scripted, no funds) for the full flow, or the <a className="underline" href="/replay">Wick Replay</a> for historical evidence.</span></div>
-              <button disabled className="mt-3 w-full cursor-not-allowed rounded-xl bg-paper-2 px-4 py-3 font-semibold text-ink-3" aria-disabled="true">Buy protection (not available)</button>
-            </Card>
+            <QuoteCard pick={pick} size={size} perp={pos.perp} ageMs={mkAge} stale={mk?.listStale} tag={<Tag kind="real">Kalshi book · reference only</Tag>} />
+            <LiveProtect pos={pos} mark={trader.price.price} onRefresh={() => acct && loadTrader(acct.address, sub)} />
           </div>
         </div>)}
 
@@ -100,6 +97,7 @@ export default function LiveApp() {
         <Row k="Helius RPC (live getSlot)" v={<Ok v={st ? st.helius.ok : null} />} hint={st && !st.helius.ok ? st.helius.detail : st?.helius.detail} />
         <Row k="Phoenix mark price" v={<Ok v={st ? st.phoenix.ok : null} />} hint={st?.phoenix.detail} />
         <Row k="Kalshi order books" v={<Ok v={mk ? !mk.quotes.every((q: any) => q.error) : null} />} />
+        <Row k="Jupiter prediction (buy route)" v={<Ok v={jup ? jup.tradingActive !== false : null} />} hint="Polymarket-sourced SOL dip markets; builds happen from Frankfurt" />
         <Row k="DFlow trade route (quotes)" v={<Ok v={dfl ? dfl.quote.ok : null} />} />
         <Row k="DFlow outcome-token metadata" v={<Ok v={dfl ? dfl.metadataApi.ok : null} />} hint={dfl && !dfl.metadataApi.ok ? dfl.metadataApi.detail : undefined} />
         <Row k="Proof / geo eligibility" v={<span className="text-ink-3">checked at signing</span>} hint="Not exempted by dev endpoints; buying outcome tokens may require Proof verification." />

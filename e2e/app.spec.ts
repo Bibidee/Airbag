@@ -13,14 +13,14 @@ test("home explains the product, links work, no horizontal overflow", async ({ p
   await expect(page).toHaveURL(/\/demo$/);
 });
 
-test("live mode never fakes a purchase: buy is disabled and the reason is shown", async ({ page }) => {
+test("live mode never fakes a purchase: no signing controls for a pasted (read-only) address", async ({ page }) => {
   await page.goto("/app");
   await page.getByRole("button", { name: "Connect wallet" }).click();
   await page.getByPlaceholder("Paste a Solana address").fill("6qmpC6JnxSQiEpGyqjhDX9JupB6amm55jBZf2iJrssuv");
   await page.getByRole("button", { name: "Inspect" }).click();
   // Real Phoenix account that is NOT eligible for V1: the app must say why instead of showing a position.
   await expect(page.getByText("not eligible for V1")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("button", { name: /Buy protection/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Sign purchase|Review order/ })).toHaveCount(0);
 });
 
 test("demo: full successful rescue with two separate signatures and credited margin", async ({ page }) => {
@@ -94,12 +94,13 @@ test("API input validation and rate-limited proxies reject bad input", async ({ 
  * It proves an eligible position renders end to end and that the DTO contains no BigInt. The deployed route's own
  * serialisation is covered by test/trader-route.test.ts and, where an eligible public account exists, `BASE=<url> npx tsx scripts/scan.ts` (read-only, throttled discovery of real public accounts).
  */
-test("[fixture] eligible Phoenix position renders: position, liquidation, gauge, and an honest disabled purchase", async ({ page }) => {
+test("[fixture] eligible Phoenix position renders: position, liquidation, gauge, and an honest, read-only purchase card", async ({ page }) => {
   const fx = JSON.parse(readFileSync("test/fixtures/trader-one-position.json", "utf8"));
   const sub = fx.snapshot.subaccounts[0]; sub.spotCollaterals = []; sub.collateral = "180000000"; sub.orders = [];
   const body = buildTraderBody(fx, { price: 59.6, isMark: true, at: new Date().toISOString(), ageMs: 400, stale: false, source: "Phoenix mark price" } as any, undefined);
   expect(JSON.stringify(body)).toContain("collateralMicro");
   await page.route("**/api/phoenix/trader**", (r) => r.fulfill({ json: body }));
+  await page.route("**/api/jupiter/markets**", (r) => r.fulfill({ json: { provider: "jupiter", tradingActive: true, markets: [], listAgeMs: 0, listStale: false } })); // fixture: no network to Jupiter in this test
   await page.goto("/app");
   await page.getByRole("button", { name: "Connect wallet" }).click();
   await page.getByPlaceholder("Paste a Solana address").fill("6qmpC6JnxSQiEpGyqjhDX9JupB6amm55jBZf2iJrssuv");
@@ -108,8 +109,9 @@ test("[fixture] eligible Phoenix position renders: position, liquidation, gauge,
   await expect(page.getByText("Liquidation price").first()).toBeVisible();
   await expect(page.getByText("Phoenix's own liquidation price", { exact: true })).toBeVisible();
   await expect(page.getByText("Price shown is Phoenix's mark price")).toBeVisible();
-  await expect(page.getByText("Purchase is not available in this build")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Buy protection/ })).toBeDisabled();
+  await expect(page.getByText("Buy protection (Jupiter route)")).toBeVisible();
+  await expect(page.getByText("has not yet been run with real funds")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Sign purchase|Review order|Sign sale|Sign deposit/ })).toHaveCount(0);
   await expect(page.getByText("not eligible for V1")).toHaveCount(0);
   await expect(page.getByText("Phoenix is unavailable")).toHaveCount(0);
 });

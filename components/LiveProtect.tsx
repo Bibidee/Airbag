@@ -1,0 +1,167 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { pickStrike, sizeCover, type StrikeQuote } from "@/lib/airbag";
+import { formatUsdc, microFromNumber } from "@/lib/money";
+import { useWallet } from "./WalletProvider";
+import { Card, Row, Tag, usd } from "./AirbagParts";
+
+/**
+ * The LIVE purchase / sale / deposit flow (Jupiter prediction route). Every step is an explicit tap that opens the user's own
+ * wallet. Nothing is auto-retried. Quotes are estimates until a wallet-confirmed fill; "Rescued" is shown only after Phoenix
+ * collateral is observed to have risen with the position still open. NOT yet exercised with real funds (see docs).
+ */
+type Pos = { authority: string; subaccountIndex: number; liqPrice: number; perp: any; collateralMicro: string };
+const fm = (m: bigint, d = 2) => formatUsdc(m, d);
+const toQuote = (q: any): StrikeQuote => ({ ticker: q.ticker, strikeUsd: q.strikeUsd, status: q.status, quotedAtMs: q.quotedAtMs, executable: null,
+  yesBid: q.yesBid.map((l: any) => ({ priceMicro: BigInt(l.p), qty: BigInt(l.q) })), yesAsk: q.yesAsk.map((l: any) => ({ priceMicro: BigInt(l.p), qty: BigInt(l.q) })) });
+async function api(path: string, body?: unknown) {
+  const r = await fetch(path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : undefined);
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.detail ?? j.error ?? `HTTP ${r.status}`), { code: j.error, uncertain: !!j.uncertain }); return j;
+}
+const short = (s: string) => `${s.slice(0, 6)}…${s.slice(-4)}`;
+type Phase = "idle" | "building" | "review" | "signing" | "submitting" | "submitted" | "failed";
+
+export default function LiveProtect({ pos, mark, onRefresh }: { pos: Pos; mark: number; onRefresh: () => void }) {
+  const { acct, canSign, signTransaction, signAndSend } = useWallet();
+  const [jm, setJm] = useState<any>(null); const [jerr, setJerr] = useState<string | null>(null);
+  const loadJ = useCallback(async () => { try { setJm(await api(`/api/jupiter/markets?liq=${pos.liqPrice}&mark=${mark}`)); setJerr(null); } catch (e) { setJerr((e as Error).message); } }, [pos.liqPrice, mark]);
+  useEffect(() => { loadJ(); const i = setInterval(loadJ, 30_000); return () => clearInterval(i); }, [loadJ]);
+
+  const quotes = useMemo(() => (jm?.markets ?? []).filter((m: any) => m.quote).map((m: any) => ({ ...toQuote(m.quote), marketId: m.marketId })), [jm]);
+  const pick = useMemo(() => quotes.length || jm ? pickStrike(pos.liqPrice, quotes as StrikeQuote[], { markPrice: mark, nowMs: Date.now() }) : null, [quotes, jm, pos.liqPrice, mark]);
+  const size = useMemo(() => pick?.ok ? sizeCover({ position: pos.perp, strike: pick.strike, targetLiq: pick.strike.strikeUsd * 0.85, maxBudget: microFromNumber(33) }) : null, [pick, pos.perp]);
+  const marketId = pick?.ok ? (pick.strike.ticker.startsWith("JUP:") ? pick.strike.ticker.slice(4) : null) : null;
+
+  // ---- 1. buy
+  const [spend, setSpend] = useState<string>("5");
+  useEffect(() => { if (size?.ok) setSpend(String(Math.max(5, Math.ceil(Number(size.premium) / 1e6)))); }, [size?.ok && size.premium]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [buy, setBuy] = useState<{ phase: Phase; built?: any; err?: string; sig?: string; status?: string; uncertain?: boolean }>({ phase: "idle" });
+  const spendMicro = useMemo(() => { const n = Number(spend); return Number.isFinite(n) && n >= 5 ? microFromNumber(n) : null; }, [spend]);
+
+  async function poll(orderPubkey: string, set: (s: string) => void) {
+    for (let i = 0; i < 20; i++) { await new Promise((r) => setTimeout(r, 3000)); try { const j = await api(`/api/jupiter/status?order=${orderPubkey}`); const s = String(j.order?.status ?? j.order?.data?.status ?? "unknown"); set(s); if (/filled|failed/i.test(s) && !/partial/i.test(s)) return; } catch { /* keep polling */ } }
+  }
+  async function build() {
+    if (!acct || !marketId || !spendMicro) return;
+    setBuy({ phase: "building" });
+    try { const built = await api("/api/jupiter/order", { kind: "buy", owner: acct.address, marketId, usdcMicro: spendMicro.toString() }); setBuy({ phase: "review", built }); }
+    catch (e) { setBuy({ phase: "failed", err: (e as Error).message }); }
+  }
+  async function signBuy() {
+    const built = buy.built; if (!built) return; setBuy({ phase: "signing", built });
+    let signed: string; try { signed = await signTransaction(built.transaction); } catch (e) { setBuy({ phase: "failed", built, err: /reject|denied|cancel/i.test((e as Error).message) ? "You declined in your wallet. Nothing was sent." : (e as Error).message }); return; }
+    setBuy({ phase: "submitting", built });
+    try { const r = await api("/api/jupiter/execute", { signedTransaction: signed, context: built.execution?.context ?? built.execution }); const sig = r.result?.signature; setBuy({ phase: "submitted", built, sig, status: String(r.result?.status ?? "submitted") });
+      void poll(built.order.orderPubkey, (s) => setBuy((b) => ({ ...b, status: s }))); }
+    catch (e) { setBuy({ phase: "failed", built, err: `${(e as Error).message}${(e as any).uncertain ? " The result is UNCERTAIN: check your wallet and Jupiter before doing anything else. Airbag will not resubmit automatically." : ""}`, uncertain: (e as any).uncertain }); }
+  }
+
+  // ---- 2. sell
+  const [positions, setPositions] = useState<any[] | null>(null); const [perr, setPerr] = useState<string | null>(null);
+  const loadPositions = useCallback(async () => { if (!acct) return; try { const j = await api(`/api/jupiter/status?owner=${acct.address}`); const arr = j.positions?.data ?? j.positions ?? []; setPositions(Array.isArray(arr) ? arr : []); setPerr(null); } catch (e) { setPerr((e as Error).message); } }, [acct]);
+  useEffect(() => { if (canSign) loadPositions(); }, [canSign, loadPositions, buy.status]);
+  const mine = useMemo(() => (positions ?? []).filter((p) => (jm?.markets ?? []).some((m: any) => m.marketId === p.marketId) && p.isYes !== false), [positions, jm]);
+  const [sell, setSell] = useState<{ phase: Phase; built?: any; err?: string; status?: string; before?: bigint; received?: bigint | null }>({ phase: "idle" });
+  const balance = async () => BigInt((await api(`/api/balance?owner=${acct!.address}`)).usdcMicro);
+  async function buildSell(pk: string) {
+    setSell({ phase: "building" });
+    try { const before = await balance(); const built = await api("/api/jupiter/order", { kind: "sell", owner: acct!.address, positionPubkey: pk }); setSell({ phase: "review", built, before }); }
+    catch (e) { setSell({ phase: "failed", err: (e as Error).message }); }
+  }
+  async function signSell() {
+    const { built, before } = sell; if (!built) return; setSell({ phase: "signing", built, before });
+    let signed: string; try { signed = await signTransaction(built.transaction); } catch (e) { setSell({ phase: "failed", built, before, err: /reject|denied|cancel/i.test((e as Error).message) ? "You declined in your wallet. Nothing was sent." : (e as Error).message }); return; }
+    setSell({ phase: "submitting", built, before });
+    try { await api("/api/jupiter/execute", { signedTransaction: signed, context: built.execution?.context ?? built.execution }); setSell({ phase: "submitted", built, before, status: "submitted", received: null });
+      void poll(built.order.orderPubkey, (s) => setSell((b) => ({ ...b, status: s }))); }
+    catch (e) { setSell({ phase: "failed", built, before, err: `${(e as Error).message}${(e as any).uncertain ? " The result is UNCERTAIN: check your wallet before doing anything else." : ""}` }); }
+  }
+  async function measure() { try { const after = await balance(); setSell((s) => ({ ...s, received: after > (s.before ?? 0n) ? after - (s.before ?? 0n) : 0n })); } catch (e) { setSell((s) => ({ ...s, err: (e as Error).message })); } }
+
+  // ---- 3. deposit
+  const received = sell.received ?? null;
+  const [cap, setCap] = useState<string>("");
+  const depositMicro = useMemo(() => { if (!received || received <= 0n) return null; const c = cap ? microFromNumber(Number(cap)) : received; return c < received ? c : received; }, [received, cap]);
+  const [dep, setDep] = useState<{ phase: Phase; built?: any; err?: string; sig?: string; before?: bigint; amount?: bigint }>({ phase: "idle" });
+  async function buildDep() {
+    if (!depositMicro) return; setDep({ phase: "building" });
+    try { const built = await api("/api/phoenix/deposit", { authority: acct!.address, amountMicro: depositMicro.toString(), subaccountIndex: pos.subaccountIndex }); setDep({ phase: "review", built, amount: depositMicro, before: BigInt(pos.collateralMicro) }); }
+    catch (e) { setDep({ phase: "failed", err: (e as Error).message }); }
+  }
+  async function signDep() {
+    const { built, amount, before } = dep; if (!built) return; setDep({ phase: "signing", built, amount, before });
+    try { const sig = await signAndSend(built.transaction); setDep({ phase: "submitted", built, amount, before, sig }); for (let i = 0; i < 8; i++) { await new Promise((r) => setTimeout(r, 4000)); onRefresh(); } }
+    catch (e) { setDep({ phase: "failed", built, amount, before, err: /reject|denied|cancel/i.test((e as Error).message) ? "You declined in your wallet. Nothing was sent." : `${(e as Error).message} The result may be UNCERTAIN: check your wallet and Phoenix before doing anything else. Airbag will not resubmit automatically.` }); }
+  }
+  const credited = dep.phase === "submitted" && dep.before !== undefined && dep.amount !== undefined && BigInt(pos.collateralMicro) >= dep.before + dep.amount;
+
+  const Step = ({ n, title, children }: { n: number; title: string; children: React.ReactNode }) => (<div className="rounded-xl border border-line p-3"><div className="mb-2 flex items-center gap-2 text-sm font-semibold"><span className="num grid h-6 w-6 place-items-center rounded-full bg-ink text-xs text-paper">{n}</span>{title}</div>{children}</div>);
+  const btn = "btn w-full rounded-xl px-4 py-3 font-semibold disabled:opacity-40";
+
+  return (
+    <Card title="Buy protection (Jupiter route)" aside={<Tag kind="real">Live · mainnet</Tag>}>
+      <div role="note" className="rounded-xl bg-warn-bg p-3 text-xs text-warn"><b>Read first.</b> This route buys a <b>different contract</b> from the Kalshi one the replay studied: a Polymarket “Solana dip” market sold through Jupiter, resolving on Binance SOL/USDT 1-minute lows. Jupiter charges a fee, the minimum order is $5, and buys are blocked from the US, South Korea and Australia. <b>This flow has not yet been run with real funds.</b> Every step opens your own wallet; nothing is automatic and nothing is guaranteed.</div>
+      {jerr && <p role="alert" className="mt-2 text-sm text-danger">Jupiter markets unavailable: {jerr}</p>}
+      {jm && jm.tradingActive === false && <p className="mt-2 text-sm text-danger">Jupiter reports trading is not active right now.</p>}
+      {!jm && !jerr && <p className="mt-2 text-sm text-ink-3" aria-busy="true">Loading Jupiter markets…</p>}
+      {pick && !pick.ok && <p role="status" className="mt-3 rounded-xl bg-paper-2 p-3 text-sm text-ink-2"><b>No Jupiter protection offered for this position.</b> {pick.message} Jupiter currently lists SOL dip strikes at $10, $20, $30, $40 and $50 only, so positions with a liquidation price above about $48 cannot be matched.</p>}
+      {pick?.ok && size && (
+        <div className="mt-3 space-y-3">
+          <dl><Row k="Contract" v={<>“SOL touches ${pick.strike.strikeUsd}”</>} hint="Polymarket-sourced; resolves on Binance SOL/USDT 1-minute low" /><Row k="Estimated cost" v={size.ok ? fm(size.premium) : "—"} hint="An estimate from the order book; the exact cost and fee are returned when the order is built." /></dl>
+          {!acct && <p className="text-sm text-ink-2">Connect a wallet to continue.</p>}
+          {acct && !canSign && <p className="text-sm text-warn">You are in read-only mode (a pasted address). Connect a wallet that can sign to buy.</p>}
+          {canSign && (
+            <Step n={1} title="Buy the protection contract">
+              <label className="block text-xs text-ink-3">Spend (USDC, minimum 5)<input inputMode="decimal" value={spend} onChange={(e) => setSpend(e.target.value)} className="num mt-1 w-full rounded-lg border border-line bg-paper px-3 py-2 text-base text-ink" /></label>
+              {buy.phase === "idle" || buy.phase === "failed" ? <button className={`${btn} mt-2 bg-signal text-on-signal`} disabled={!spendMicro || !marketId} onClick={build}>Review order</button> : null}
+              {buy.phase === "building" && <p className="mt-2 text-sm text-ink-3" aria-busy="true">Building and checking the transaction…</p>}
+              {buy.built && (buy.phase === "review" || buy.phase === "signing" || buy.phase === "submitting" || buy.phase === "submitted") && (<div className="mt-2 space-y-2 text-sm">
+                <dl><Row k="Contracts" v={buy.built.order.contractsDecimal} /><Row k="Cost" v={fm(BigInt(buy.built.order.orderCostUsd))} /><Row k="Estimated fee" v={fm(BigInt(buy.built.order.estimatedTotalFeeUsd ?? "0"))} /><Row k="Max price per contract" v={fm(BigInt(buy.built.order.maxBuyPriceUsd ?? "0"), 3)} /></dl>
+                <ul className="list-disc space-y-0.5 pl-5 text-xs text-ink-3">{buy.built.checks.map((c: string) => <li key={c}>{c}</li>)}</ul>
+                {buy.phase === "review" && <button className={`${btn} bg-ink text-paper`} onClick={signBuy}>Sign purchase in your wallet</button>}
+                {buy.phase === "signing" && <p aria-busy="true">Waiting for your wallet…</p>}
+                {buy.phase === "submitting" && <p aria-busy="true">Submitting to Jupiter…</p>}
+                {buy.phase === "submitted" && <p role="status" className="rounded-lg bg-paper-2 p-2">Order status: <b>{buy.status}</b>{buy.sig ? <> · <span className="num">{short(buy.sig)}</span></> : null}. {/filled/i.test(buy.status ?? "") && !/partial/i.test(buy.status ?? "") ? "Filled." : "Not confirmed as filled yet. Do not assume you hold protection until your positions list shows it."}</p>}
+              </div>)}
+              {buy.phase === "failed" && buy.err && <p role="alert" className="mt-2 rounded-lg bg-danger-bg p-2 text-sm text-danger">{buy.err}</p>}
+            </Step>)}
+        </div>)}
+
+      {canSign && (
+        <div className="mt-4 space-y-3">
+          <Step n={2} title="Sell the contract when SOL nears your strike">
+            {perr && <p className="text-sm text-danger">Could not load your positions: {perr}</p>}
+            {positions === null && !perr && <p className="text-sm text-ink-3">Loading your Jupiter positions…</p>}
+            {positions && mine.length === 0 && <p className="text-sm text-ink-2">No SOL dip position found in this wallet yet.</p>}
+            {mine.map((p) => { const pk = p.pubkey ?? p.positionPubkey; return (<div key={pk} className="flex items-center justify-between gap-2 py-1 text-sm"><span>{p.contractsDecimal ?? p.contracts} contracts · {p.marketId}</span><button className="btn rounded-full border-2 border-line px-3 py-1.5 font-semibold" onClick={() => buildSell(pk)} disabled={sell.phase === "building" || sell.phase === "signing" || sell.phase === "submitting"}>Prepare sale</button></div>); })}
+            {sell.phase === "building" && <p className="text-sm text-ink-3" aria-busy="true">Building and checking the sale…</p>}
+            {sell.built && ["review", "signing", "submitting", "submitted"].includes(sell.phase) && (<div className="mt-2 space-y-2 text-sm">
+              <p className="text-xs text-ink-3">Estimated proceeds (simulation): {fm(BigInt(sell.built.simulatedProceedsMicro?.usdc ?? "0"))} USDC{BigInt(sell.built.simulatedProceedsMicro?.jupusd ?? "0") > 0n ? ` + ${fm(BigInt(sell.built.simulatedProceedsMicro.jupusd))} JupUSD` : ""}. A quote is not a fill.</p>
+              {sell.phase === "review" && <button className={`${btn} bg-ink text-paper`} onClick={signSell}>Sign sale in your wallet</button>}
+              {sell.phase === "signing" && <p aria-busy="true">Waiting for your wallet…</p>}
+              {sell.phase === "submitting" && <p aria-busy="true">Submitting to Jupiter…</p>}
+              {sell.phase === "submitted" && (<div className="space-y-2"><p role="status" className="rounded-lg bg-paper-2 p-2">Sale status: <b>{sell.status}</b>.</p>
+                <button className="btn w-full rounded-full border-2 border-line px-4 py-2 font-semibold" onClick={measure}>Check how much USDC arrived</button>
+                {received !== null && <p role="status" className={`rounded-lg p-2 ${received > 0n ? "bg-safe-bg text-safe" : "bg-warn-bg text-warn"}`}>{received > 0n ? `${fm(received)} USDC arrived.` : "No USDC has arrived yet. Proceeds can arrive as JupUSD, which Airbag does not swap for you: swap it in your wallet, wait, then check again. Nothing will be deposited until real USDC is observed."}</p>}</div>)}
+            </div>)}
+            {sell.phase === "failed" && sell.err && <p role="alert" className="mt-2 rounded-lg bg-danger-bg p-2 text-sm text-danger">{sell.err}</p>}
+          </Step>
+          <Step n={3} title="Deposit the USDC into Phoenix margin">
+            {!received || received <= 0n ? <p className="text-sm text-ink-3">Available after step 2 shows real USDC received.</p> : (<div className="space-y-2">
+              <p className="text-sm">Airbag will deposit at most <b>{fm(depositMicro ?? 0n)}</b> (the lower of what arrived and your cap).</p>
+              <label className="block text-xs text-ink-3">Your cap in USDC (optional)<input inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} placeholder={fm(received)} className="num mt-1 w-full rounded-lg border border-line bg-paper px-3 py-2 text-base text-ink" /></label>
+              {(dep.phase === "idle" || dep.phase === "failed") && <button className={`${btn} bg-signal text-on-signal`} disabled={!depositMicro} onClick={buildDep}>Review deposit</button>}
+              {dep.phase === "building" && <p className="text-sm text-ink-3" aria-busy="true">Building and checking the deposit…</p>}
+              {dep.built && ["review", "signing", "submitted"].includes(dep.phase) && (<div className="space-y-2 text-sm">
+                <ul className="list-disc space-y-0.5 pl-5 text-xs text-ink-3">{dep.built.checks.map((c: string) => <li key={c}>{c}</li>)}</ul>
+                {dep.phase === "review" && <button className={`${btn} bg-ink text-paper`} onClick={signDep}>Sign deposit in your wallet</button>}
+                {dep.phase === "signing" && <p aria-busy="true">Waiting for your wallet…</p>}
+                {dep.phase === "submitted" && <p role="status" className={`rounded-lg p-2 ${credited ? "bg-safe-bg text-safe" : "bg-paper-2"}`}>{credited ? `Rescued: Phoenix credited the margin and the position is still open. Your liquidation price is now ${usd(pos.liqPrice)}.` : `Deposit submitted (${dep.sig ? short(dep.sig) : ""}). Not counted as a rescue until Phoenix shows the credit with your position still open.`}</p>}
+              </div>)}
+              {dep.phase === "failed" && dep.err && <p role="alert" className="rounded-lg bg-danger-bg p-2 text-sm text-danger">{dep.err}</p>}
+            </div>)}
+          </Step>
+        </div>)}
+    </Card>
+  );
+}
