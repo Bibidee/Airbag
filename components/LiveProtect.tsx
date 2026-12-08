@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pickStrike, sizeCover, type StrikeQuote } from "@/lib/airbag";
 import { formatUsdc, microFromNumber } from "@/lib/money";
 import { useWallet } from "./WalletProvider";
+import { assess } from "@/lib/monitor";
 import { Card, Row, Tag, usd } from "./AirbagParts";
 
 /**
@@ -19,6 +20,14 @@ async function api(path: string, body?: unknown) {
   const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.detail ?? j.error ?? `HTTP ${r.status}`), { code: j.error, uncertain: !!j.uncertain }); return j;
 }
 const short = (s: string) => `${s.slice(0, 6)}…${s.slice(-4)}`;
+const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", JUPUSD_MINT = "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD";
+type Eff = { confirmed: boolean; ok?: boolean; tokenDeltaMicro?: Record<string, string>; lamportsDelta?: string };
+/** Poll chain data for what a submitted transaction really did to this wallet (not balance polling). */
+async function confirmEffects(sig: string, owner: string): Promise<Eff> {
+  for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 3000)); try { const r = await fetch(`/api/tx-effects?sig=${sig}&owner=${owner}`); if (r.status === 404) continue; const j = await r.json(); if (r.ok) return j; } catch { /* keep polling */ } }
+  return { confirmed: false };
+}
+const effLine = (e: Eff) => !e.confirmed ? "Not confirmed on-chain yet. Do not resubmit; check your wallet and a Solana explorer." : !e.ok ? "The transaction was confirmed but FAILED on-chain. No funds moved except the network fee." : `Confirmed on-chain. Your wallet's USDC changed by ${fm(BigInt(e.tokenDeltaMicro?.[USDC_MINT] ?? "0"))}, JupUSD by ${fm(BigInt(e.tokenDeltaMicro?.[JUPUSD_MINT] ?? "0"))}.`;
 type Phase = "idle" | "building" | "review" | "signing" | "submitting" | "submitted" | "failed";
 
 export default function LiveProtect({ pos, mark, onRefresh }: { pos: Pos; mark: number; onRefresh: () => void }) {
@@ -48,10 +57,12 @@ export default function LiveProtect({ pos, mark, onRefresh }: { pos: Pos; mark: 
     catch (e) { setBuy({ phase: "failed", err: (e as Error).message }); }
   }
   async function signBuy() {
-    const built = buy.built; if (!built) return; setBuy({ phase: "signing", built });
+    const built = buy.built; if (!built) return;
+    if (Date.now() > (built.ticketExpiresAt ?? 0)) { setBuy({ phase: "failed", err: "This quote is stale (older than 90 seconds). Nothing was sent. Prepare the order again." }); return; }
+    setBuy({ phase: "signing", built });
     let signed: string; try { signed = await signTransaction(built.transaction); } catch (e) { setBuy({ phase: "failed", built, err: /reject|denied|cancel/i.test((e as Error).message) ? "You declined in your wallet. Nothing was sent." : (e as Error).message }); return; }
     setBuy({ phase: "submitting", built });
-    try { const r = await api("/api/jupiter/execute", { signedTransaction: signed, context: built.execution?.context ?? built.execution }); const sig = r.result?.signature; setBuy({ phase: "submitted", built, sig, status: String(r.result?.status ?? "submitted") });
+    try { const r = await api("/api/jupiter/execute", { signedTransaction: signed, context: built.execution?.context ?? built.execution, ticket: built.ticket }); const sig = r.result?.signature; setBuy({ phase: "submitted", built, sig, status: String(r.result?.status ?? "submitted") });
       void poll(built.order.orderPubkey, (s) => setBuy((b) => ({ ...b, status: s }))); }
     catch (e) { setBuy({ phase: "failed", built, err: `${(e as Error).message}${(e as any).uncertain ? " The result is UNCERTAIN: check your wallet and Jupiter before doing anything else. Airbag will not resubmit automatically." : ""}`, uncertain: (e as any).uncertain }); }
   }
@@ -69,20 +80,44 @@ export default function LiveProtect({ pos, mark, onRefresh }: { pos: Pos; mark: 
     catch (e) { setSell({ phase: "failed", err: (e as Error).message }); }
   }
   async function signSell() {
-    const { built, before } = sell; if (!built) return; setSell({ phase: "signing", built, before });
+    const { built, before } = sell; if (!built) return;
+    if (Date.now() > (built.ticketExpiresAt ?? 0)) { setSell({ phase: "failed", err: "This sale is stale (older than 90 seconds). Nothing was sent. Prepare it again." }); return; }
+    setSell({ phase: "signing", built, before });
     let signed: string; try { signed = await signTransaction(built.transaction); } catch (e) { setSell({ phase: "failed", built, before, err: /reject|denied|cancel/i.test((e as Error).message) ? "You declined in your wallet. Nothing was sent." : (e as Error).message }); return; }
     setSell({ phase: "submitting", built, before });
-    try { await api("/api/jupiter/execute", { signedTransaction: signed, context: built.execution?.context ?? built.execution }); setSell({ phase: "submitted", built, before, status: "submitted", received: null });
+    try { await api("/api/jupiter/execute", { signedTransaction: signed, context: built.execution?.context ?? built.execution, ticket: built.ticket }); setSell({ phase: "submitted", built, before, status: "submitted", received: null });
       void poll(built.order.orderPubkey, (s) => setSell((b) => ({ ...b, status: s }))); }
     catch (e) { setSell({ phase: "failed", built, before, err: `${(e as Error).message}${(e as any).uncertain ? " The result is UNCERTAIN: check your wallet before doing anything else." : ""}` }); }
   }
   async function measure() { try { const after = await balance(); setSell((s) => ({ ...s, received: after > (s.before ?? 0n) ? after - (s.before ?? 0n) : 0n })); } catch (e) { setSell((s) => ({ ...s, err: (e as Error).message })); } }
 
+  // ---- 2b. convert JupUSD proceeds to USDC (only if the sale paid JupUSD)
+  const [jusd, setJusd] = useState<bigint | null>(null);
+  const [conv, setConv] = useState<{ phase: Phase; built?: any; err?: string; before?: bigint; sig?: string; eff?: Eff }>({ phase: "idle" });
+  const balances = async () => { const j = await api(`/api/balance?owner=${acct!.address}`); return { usdc: BigInt(j.usdcMicro), jusd: BigInt(j.jupusdMicro ?? "0") }; };
+  async function checkJusd() { try { const b = await balances(); setJusd(b.jusd); } catch (e) { setConv({ phase: "failed", err: (e as Error).message }); } }
+  async function buildConv() {
+    if (!jusd || jusd <= 0n) return; setConv({ phase: "building" });
+    try { const b = await balances(); const built = await api("/api/jupiter/convert", { owner: acct!.address, jupusdMicro: jusd.toString() }); setConv({ phase: "review", built, before: b.usdc }); }
+    catch (e) { setConv({ phase: "failed", err: (e as Error).message }); }
+  }
+  async function signConv() {
+    const { built, before } = conv; if (!built) return; setConv({ phase: "signing", built, before });
+    try { const sig = await signAndSend(built.transaction); setConv({ phase: "submitted", built, before, sig }); const eff = await confirmEffects(sig, acct!.address); setConv((c) => ({ ...c, eff })); }
+    catch (e) { setConv({ phase: "failed", built, before, err: /reject|denied|cancel/i.test((e as Error).message) ? "You declined in your wallet. Nothing was sent." : `${(e as Error).message} The result may be UNCERTAIN: check your wallet before doing anything else. Airbag will not resubmit automatically.` }); }
+  }
+
+  // ---- live monitor: one actionable status from the mark, your liquidation, your held strike and its live bid
+  const held = useMemo(() => { const ms: any[] = jm?.markets ?? []; const hs = mine.map((p) => ms.find((m) => m.marketId === p.marketId)).filter(Boolean); if (!hs.length) return null; const m = hs.reduce((a: any, b: any) => (b.strikeUsd > a.strikeUsd ? b : a)); const bid = m.quote?.yesBid?.[0]?.p; return { strike: m.strikeUsd as number, bid: bid ? Number(bid) / 1e6 : null }; }, [mine, jm]);
+  const status = useMemo(() => assess({ mark, liq: pos.liqPrice, strike: held?.strike ?? null, bidUsd: held?.bid ?? null, hasContracts: mine.length > 0 }), [mark, pos.liqPrice, held, mine.length]);
+  const [alertsOn, setAlertsOn] = useState(false); const lastLevel = useRef("");
+  useEffect(() => { if (!alertsOn || status.level === lastLevel.current) return; lastLevel.current = status.level; if (status.level === "act" || status.level === "critical") { try { new Notification(`Wicklift: ${status.title}`, { body: status.detail }); } catch { /* notifications are best-effort */ } } }, [alertsOn, status]);
+  async function enableAlerts() { if (typeof Notification === "undefined") return; const p = Notification.permission === "granted" ? "granted" : await Notification.requestPermission(); setAlertsOn(p === "granted"); }
   // ---- 3. deposit
   const received = sell.received ?? null;
   const [cap, setCap] = useState<string>("");
   const depositMicro = useMemo(() => { if (!received || received <= 0n) return null; const c = cap ? microFromNumber(Number(cap)) : received; return c < received ? c : received; }, [received, cap]);
-  const [dep, setDep] = useState<{ phase: Phase; built?: any; err?: string; sig?: string; before?: bigint; amount?: bigint }>({ phase: "idle" });
+  const [dep, setDep] = useState<{ phase: Phase; built?: any; err?: string; sig?: string; before?: bigint; amount?: bigint; eff?: Eff }>({ phase: "idle" });
   async function buildDep() {
     if (!depositMicro) return; setDep({ phase: "building" });
     try { const built = await api("/api/phoenix/deposit", { authority: acct!.address, amountMicro: depositMicro.toString(), subaccountIndex: pos.subaccountIndex }); setDep({ phase: "review", built, amount: depositMicro, before: BigInt(pos.collateralMicro) }); }
@@ -90,10 +125,10 @@ export default function LiveProtect({ pos, mark, onRefresh }: { pos: Pos; mark: 
   }
   async function signDep() {
     const { built, amount, before } = dep; if (!built) return; setDep({ phase: "signing", built, amount, before });
-    try { const sig = await signAndSend(built.transaction); setDep({ phase: "submitted", built, amount, before, sig }); for (let i = 0; i < 8; i++) { await new Promise((r) => setTimeout(r, 4000)); onRefresh(); } }
+    try { const sig = await signAndSend(built.transaction); setDep({ phase: "submitted", built, amount, before, sig }); void confirmEffects(sig, acct!.address).then((eff) => setDep((d) => ({ ...d, eff }))); for (let i = 0; i < 8; i++) { await new Promise((r) => setTimeout(r, 4000)); onRefresh(); } }
     catch (e) { setDep({ phase: "failed", built, amount, before, err: /reject|denied|cancel/i.test((e as Error).message) ? "You declined in your wallet. Nothing was sent." : `${(e as Error).message} The result may be UNCERTAIN: check your wallet and Phoenix before doing anything else. Airbag will not resubmit automatically.` }); }
   }
-  const credited = dep.phase === "submitted" && dep.before !== undefined && dep.amount !== undefined && BigInt(pos.collateralMicro) >= dep.before + dep.amount;
+  const credited = dep.phase === "submitted" && dep.eff?.ok === true && dep.before !== undefined && dep.amount !== undefined && BigInt(pos.collateralMicro) >= dep.before + dep.amount;
 
   const Step = ({ n, title, children }: { n: number; title: string; children: React.ReactNode }) => (<div className="rounded-xl border border-line p-3"><div className="mb-2 flex items-center gap-2 text-sm font-semibold"><span className="num grid h-6 w-6 place-items-center rounded-full bg-ink text-xs text-paper">{n}</span>{title}</div>{children}</div>);
   const btn = "btn w-full rounded-xl px-4 py-3 font-semibold disabled:opacity-40";
@@ -127,6 +162,9 @@ export default function LiveProtect({ pos, mark, onRefresh }: { pos: Pos; mark: 
             </Step>)}
         </div>)}
 
+      {canSign && mine.length > 0 && (<div role={status.level === "act" || status.level === "critical" ? "alert" : "status"} className={`mt-4 rounded-[2px] border p-3 text-sm ${status.level === "critical" ? "border-danger bg-danger-bg" : status.level === "act" ? "border-ink bg-paper-2" : "border-line"}`}>
+        <p className="font-semibold">{status.title}</p><p className="mt-1 text-ink-2">{status.detail}</p>
+        <p className="mt-2 text-xs text-ink-3">Checked every 15 s while this page is open. Wicklift cannot act for you while you are away; you sign each step.{typeof Notification !== "undefined" && !alertsOn && <> <button className="underline" onClick={enableAlerts}>Enable browser alerts</button></>}{alertsOn && " Browser alerts on."}</p></div>)}
       {canSign && (
         <div className="mt-4 space-y-3">
           <Step n={2} title="Sell the contract when SOL nears your strike">
@@ -142,7 +180,25 @@ export default function LiveProtect({ pos, mark, onRefresh }: { pos: Pos; mark: 
               {sell.phase === "submitting" && <p aria-busy="true">Submitting to Jupiter…</p>}
               {sell.phase === "submitted" && (<div className="space-y-2"><p role="status" className="rounded-lg bg-paper-2 p-2">Sale status: <b>{sell.status}</b>.</p>
                 <button className="btn w-full rounded-full border-2 border-line px-4 py-2 font-semibold" onClick={measure}>Check how much USDC arrived</button>
-                {received !== null && <p role="status" className={`rounded-lg p-2 ${received > 0n ? "bg-safe-bg text-safe" : "bg-warn-bg text-warn"}`}>{received > 0n ? `${fm(received)} USDC arrived.` : "No USDC has arrived yet. Proceeds can arrive as JupUSD, which Airbag does not swap for you: swap it in your wallet, wait, then check again. Nothing will be deposited until real USDC is observed."}</p>}</div>)}
+                {received !== null && <p role="status" className={`rounded-lg p-2 ${received > 0n ? "bg-safe-bg text-safe" : "bg-warn-bg text-warn"}`}>{received > 0n ? `${fm(received)} USDC arrived.` : "No USDC has arrived yet. Proceeds can arrive as JupUSD: use the conversion below, then check again. Nothing will be deposited until real USDC is observed."}</p>}
+                {received !== null && received <= 0n && (<div className="space-y-2">
+                  <button className="btn w-full rounded-full border-2 border-line px-4 py-2 font-semibold" onClick={checkJusd}>Check for JupUSD proceeds</button>
+                  {jusd !== null && jusd <= 0n && <p className="rounded-lg bg-paper-2 p-2 text-xs">No JupUSD found in this wallet.</p>}
+                  {jusd !== null && jusd > 0n && (<div className="space-y-2 rounded-lg bg-paper-2 p-2 text-sm">
+                    <p>{fm(jusd)} JupUSD is in your wallet. Convert it to USDC with a separate swap you sign (slippage limit 0.3%).</p>
+                    {(conv.phase === "idle" || conv.phase === "failed") && <button className={`${btn} bg-signal text-on-signal`} onClick={buildConv}>Review conversion</button>}
+                    {conv.phase === "building" && <p aria-busy="true">Building and checking the swap…</p>}
+                    {conv.built && ["review", "signing", "submitted"].includes(conv.phase) && (<div className="space-y-2">
+                      <p className="text-xs text-ink-3">Expected {fm(BigInt(conv.built.quote.expectedOutMicro))} USDC, at least {fm(BigInt(conv.built.quote.minOutMicro))}. A quote is not a fill.</p>
+                      <ul className="list-disc space-y-0.5 pl-5 text-xs text-ink-3">{conv.built.checks.map((c: string) => <li key={c}>{c}</li>)}</ul>
+                      {conv.phase === "review" && <button className={`${btn} bg-ink text-paper`} onClick={signConv}>Sign swap in your wallet</button>}
+                      {conv.phase === "signing" && <p aria-busy="true">Waiting for your wallet…</p>}
+                      {conv.phase === "submitted" && <p role="status">{conv.eff ? effLine(conv.eff) : "Swap submitted. Confirming on-chain…"} Then use “Check how much USDC arrived” again.</p>}
+                    </div>)}
+                    {conv.phase === "failed" && conv.err && <p role="alert" className="text-danger">{conv.err}</p>}
+                  </div>)}
+                </div>)}
+</div>)}
             </div>)}
             {sell.phase === "failed" && sell.err && <p role="alert" className="mt-2 rounded-lg bg-danger-bg p-2 text-sm text-danger">{sell.err}</p>}
           </Step>
@@ -156,7 +212,7 @@ export default function LiveProtect({ pos, mark, onRefresh }: { pos: Pos; mark: 
                 <ul className="list-disc space-y-0.5 pl-5 text-xs text-ink-3">{dep.built.checks.map((c: string) => <li key={c}>{c}</li>)}</ul>
                 {dep.phase === "review" && <button className={`${btn} bg-ink text-paper`} onClick={signDep}>Sign deposit in your wallet</button>}
                 {dep.phase === "signing" && <p aria-busy="true">Waiting for your wallet…</p>}
-                {dep.phase === "submitted" && <p role="status" className={`rounded-lg p-2 ${credited ? "bg-safe-bg text-safe" : "bg-paper-2"}`}>{credited ? `Rescued: Phoenix credited the margin and the position is still open. Your liquidation price is now ${usd(pos.liqPrice)}.` : `Deposit submitted (${dep.sig ? short(dep.sig) : ""}). Not counted as a rescue until Phoenix shows the credit with your position still open.`}</p>}
+                {dep.phase === "submitted" && <p role="status" className={`rounded-lg p-2 ${credited ? "bg-safe-bg text-safe" : "bg-paper-2"}`}>{credited ? `Rescued: Phoenix credited the margin and the position is still open. Your liquidation price is now ${usd(pos.liqPrice)}.` : `Deposit submitted (${dep.sig ? short(dep.sig) : ""}). ${dep.eff ? effLine(dep.eff) : "Confirming on-chain…"} Not counted as a rescue until the chain confirms it AND Phoenix shows the credit with your position still open.`}</p>}
               </div>)}
               {dep.phase === "failed" && dep.err && <p role="alert" className="rounded-lg bg-danger-bg p-2 text-sm text-danger">{dep.err}</p>}
             </div>)}

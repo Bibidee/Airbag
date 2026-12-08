@@ -48,3 +48,14 @@ export async function guardJupiterSell(b64: string, user: string): Promise<{ tx:
   if (-eff.lamportsDelta > MAX_LAMPORT_DRAIN) throw new Error("Transaction guard: simulation shows more SOL leaving the wallet than allowed");
   return { tx: d, usdcDelta: usdc, jupusdDelta: jusd };
 }
+
+/** Swap JupUSD→USDC: structural guard + simulation proving JupUSD out ≤ `maxInMicro`, USDC in ≥ `minOutMicro`, SOL drain bounded. */
+export async function guardJupiterSwap(b64: string, user: string, maxInMicro: bigint, minOutMicro: bigint): Promise<DecodedTx> {
+  const d = await guardBase64TransactionResolved(b64, { ...jupPolicy(user), providerPrograms: list(process.env.JUPITER_PROGRAM_IDS, [JUP_AGGREGATOR, JUP_PREDICTION]), extraSigners: [] }, fetchLookupTable);
+  const eff = await simulateUserEffect(b64, user, await userTokenAccounts(user));
+  const usdc = eff.tokenDelta[USDC_MINT_JUP] ?? 0n, jusd = eff.tokenDelta[JUPUSD_MINT] ?? 0n;
+  if (-jusd > maxInMicro) throw new Error(`Transaction guard: simulation shows ${-jusd} micro-JupUSD leaving, above the ${maxInMicro} authorized`);
+  if (usdc < minOutMicro) throw new Error(`Transaction guard: simulation shows ${usdc} micro-USDC arriving, below the ${minOutMicro} minimum`);
+  if (-eff.lamportsDelta > MAX_LAMPORT_DRAIN) throw new Error("Transaction guard: simulation shows more SOL leaving the wallet than allowed");
+  return d;
+}

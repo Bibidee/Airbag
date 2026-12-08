@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { ThemeToggle } from "./ui/ThemeToggle";
 import { short, useWallet } from "./WalletProvider";
 
-const items = [{ href: "/app", label: "Live (read-only)" }, { href: "/demo", label: "Demo" }, { href: "/replay", label: "Wick Replay" }, { href: "/status", label: "Evidence" }];
+const items = [{ href: "/app", label: "Live (read-only)" }, { href: "/demo", label: "Demo" }, { href: "/plan", label: "Planner" }, { href: "/replay", label: "Wick Replay" }, { href: "/status", label: "Evidence" }];
 export function Nav() {
   const p = usePathname(); const { acct, openModal } = useWallet(); const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [p]);

@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { buildBuy, buildSell, getPosition, JupError, listSolDipMarkets, validateBuy, MIN_ORDER_USDC_MICRO } from "@/lib/jupiter";
 import { guardJupiterBuy, guardJupiterSell } from "@/lib/jupiter-guard";
+import { issueTicket } from "@/lib/ticket";
 import { ipOf, isPubkey, limit } from "@/lib/server";
+import { jupiterEligibility, regionMessage } from "@/lib/region";
 export const dynamic = "force-dynamic";
 
 const CAP = BigInt(process.env.JUPITER_ORDER_CAP_USDC_MICRO ?? "100000000"); // $100 per order unless the owner raises it
@@ -14,6 +16,7 @@ const bad = (m: string, s = 400, extra: object = {}) => NextResponse.json({ erro
  */
 export async function POST(req: Request) {
   if (!limit(ipOf(req), 10)) return bad("rate_limited", 429);
+  const el = jupiterEligibility(req.headers); if (!el.ok) return bad("unsupported_region", 451, { detail: regionMessage(el), country: el.country });
   let b: any; try { b = await req.json(); } catch { return bad("bad_request"); }
   if (!isPubkey(b?.owner)) return bad("bad_request");
   try {
@@ -26,8 +29,9 @@ export async function POST(req: Request) {
       if (o.userPubkey !== b.owner || o.marketId !== b.marketId || o.isBuy !== true || o.isYes !== true) return bad("provider_mismatch", 502, { detail: "The order in Jupiter's response does not match the request." });
       if (BigInt(o.orderCostUsd ?? "0") > usdc) return bad("provider_mismatch", 502, { detail: "Jupiter's order cost exceeds the authorized amount." });
       if (!(built.requiredSigners ?? []).every((s) => s === b.owner)) return bad("provider_mismatch", 502, { detail: "Jupiter requires an unexpected signer." });
-      await guardJupiterBuy(built.transaction, b.owner, usdc);
-      return NextResponse.json({ transaction: built.transaction, execution: built.execution, order: summary(o), checks: ["allow-listed SOL dip market", "order fields match the request", "transaction decoded with lookup tables resolved", "known programs only", "simulation: USDC spent ≤ authorized amount"], minOrderUsd: Number(MIN_ORDER_USDC_MICRO) / 1e6 }, { headers: { "cache-control": "no-store" } });
+      const dtx = await guardJupiterBuy(built.transaction, b.owner, usdc);
+      const tk = issueTicket({ owner: b.owner, op: "jupiter_buy", ref: b.marketId, amountMicro: usdc, tx: dtx });
+      return NextResponse.json({ ticket: tk.ticket, ticketExpiresAt: tk.exp, transaction: built.transaction, execution: built.execution, order: summary(o), checks: ["allow-listed SOL dip market", "order fields match the request", "transaction decoded with lookup tables resolved", "known programs only", "simulation: USDC spent ≤ authorized amount"], minOrderUsd: Number(MIN_ORDER_USDC_MICRO) / 1e6 }, { headers: { "cache-control": "no-store" } });
     }
     if (b.kind === "sell") {
       if (!isPubkey(b.positionPubkey)) return bad("bad_request");
@@ -38,7 +42,8 @@ export async function POST(req: Request) {
       if (o.userPubkey !== b.owner || o.isBuy !== false) return bad("provider_mismatch", 502, { detail: "The sell order in Jupiter's response does not match the request." });
       if (!(built.requiredSigners ?? []).every((s) => s === b.owner)) return bad("provider_mismatch", 502, { detail: "Jupiter requires an unexpected signer." });
       const g = await guardJupiterSell(built.transaction, b.owner);
-      return NextResponse.json({ transaction: built.transaction, execution: built.execution, order: summary(o), simulatedProceedsMicro: { usdc: g.usdcDelta.toString(), jupusd: g.jupusdDelta.toString() }, note: "Proceeds are an estimate from simulation. Airbag deposits only the USDC that is actually observed afterwards." }, { headers: { "cache-control": "no-store" } });
+      const tk = issueTicket({ owner: b.owner, op: "jupiter_sell", ref: b.positionPubkey, amountMicro: 0n, tx: g.tx });
+      return NextResponse.json({ ticket: tk.ticket, ticketExpiresAt: tk.exp, transaction: built.transaction, execution: built.execution, order: summary(o), simulatedProceedsMicro: { usdc: g.usdcDelta.toString(), jupusd: g.jupusdDelta.toString() }, note: "Proceeds are an estimate from simulation. Airbag deposits only the USDC that is actually observed afterwards." }, { headers: { "cache-control": "no-store" } });
     }
     return bad("bad_request");
   } catch (e) {

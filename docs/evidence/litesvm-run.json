@@ -1,0 +1,35 @@
+{
+  "deposit": {
+    "collateralAfterUsd": 210.0,
+    "collateralBeforeUsd": 100.0,
+    "instructions": [
+      "ember_deposit",
+      "phoenix_deposit_funds"
+    ],
+    "positionBaseLotsAfter": 1600,
+    "positionBaseLotsBefore": 1600,
+    "testHedgeProceedsUsd": 110.0
+  },
+  "entryMarkUsd": 60.0,
+  "harness": "phoenix-rise-litesvm-test =0.17.0 (Phoenix Rise LiteSVM test infrastructure)",
+  "label": "LOCALNET (LiteSVM) · TEST FUNDS · TEST HEDGE PROCEEDS. Not mainnet, not a Jupiter or Kalshi fill, not real money.",
+  "open": {
+    "baseLots": 1600,
+    "collateralUsd": 100.0,
+    "effectiveCollateralUsd": 97.47999999999999,
+    "maintenanceMarginUsd": 32.16
+  },
+  "programs": "deployed Phoenix Eternal / Ember / Hawkeye bytecode loaded into LiteSVM",
+  "sizeSol": 16.0,
+  "startingMarginUsd": 100,
+  "withHedgeDeposit": {
+    "firstLiquidatableMarkUsd": 48.65,
+    "liquidatableAtWickLow": false,
+    "wickLowUsd": 54.85
+  },
+  "withoutHedge": {
+    "firstLiquidatableMarkUsd": 55.75,
+    "liquidatableAtWickLow": true,
+    "wickLowUsd": 54.85
+  }
+}

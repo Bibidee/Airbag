@@ -19,7 +19,7 @@ export async function GET(req: Request) {
     const out: any[] = []; const now = Date.now();
     for (const m of markets) {
       const inWin = windowed && m.strikeUsd >= liq * 1.03 && m.strikeUsd < mark;
-      if (!inWin) { out.push({ marketId: m.marketId, eventId: m.eventId, eventTitle: m.eventTitle, strikeUsd: m.strikeUsd, buyYes: m.buyYesMicro?.toString() ?? null, sellYes: m.sellYesMicro?.toString() ?? null, bookFetched: false }); continue; }
+      if (!inWin) { out.push({ marketId: m.marketId, eventId: m.eventId, eventTitle: m.eventTitle, strikeUsd: m.strikeUsd, buyYes: m.buyYesMicro?.toString() ?? null, sellYes: m.sellYesMicro?.toString() ?? null, closeTime: m.closeTime, bookFetched: false }); continue; }
       try { const b = await getBook(m.marketId); out.push({ marketId: m.marketId, eventId: m.eventId, eventTitle: m.eventTitle, strikeUsd: m.strikeUsd, bookFetched: true, quote: ser(toStrikeQuote(m, b, now - b.ageMs)), ageMs: b.ageMs, stale: b.stale, closeTime: m.closeTime, resolutionSource: m.resolutionSource }); }
       catch (e) { out.push({ marketId: m.marketId, strikeUsd: m.strikeUsd, error: (e as Error).message }); }
     }
