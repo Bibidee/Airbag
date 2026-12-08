@@ -1,12 +1,11 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { getWallets } from "@wallet-standard/app";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useWallet } from "./WalletProvider";
 import { pickStrike, sizeCover, type StrikeQuote } from "@/lib/airbag";
 import { microFromNumber } from "@/lib/money";
 import { Card, Gauge, PositionCard, QuoteCard, Row, Tag, usd } from "./AirbagParts";
 
 const BUDGET = microFromNumber(33);
-type Acct = { address: string; label: string };
 const toQuote = (q: any, now: number): StrikeQuote => ({
   ticker: q.ticker, strikeUsd: q.strikeUsd, status: q.status ?? "open", quotedAtMs: q.quotedAtMs ?? now - (q.ageMs ?? 0), executable: q.executable ?? null,
   yesBid: q.yesBid.map((l: any) => ({ priceMicro: BigInt(l.p), qty: BigInt(l.q) })), yesAsk: q.yesAsk.map((l: any) => ({ priceMicro: BigInt(l.p), qty: BigInt(l.q) })),
@@ -18,19 +17,13 @@ const REJ: Record<string, string> = {
 };
 
 export default function LiveApp() {
-  const [acct, setAcct] = useState<Acct | null>(null);
-  const [wallets, setWallets] = useState<any[]>([]);
-  const [manual, setManual] = useState("");
+  const { acct, openModal, disconnect } = useWallet();
   const [trader, setTrader] = useState<any>(null);
   const [mk, setMk] = useState<any>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [, tick] = useState(0);
 
-  useEffect(() => {
-    const api = getWallets(); const pick = () => setWallets(api.get().filter((w: any) => w.features["standard:connect"] && w.chains.some((c: string) => c.startsWith("solana:"))));
-    pick(); const off = api.on("register", pick); return () => { off(); };
-  }, []);
   useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(i); }, []);
 
   const loadMarkets = useCallback(async () => { try { const r = await fetch("/api/markets"); const j = await r.json(); if (!r.ok) throw new Error(j.error); setMk({ ...j, fetchedAt: Date.now() }); } catch (e) { setErr(`Markets: ${(e as Error).message}`); } }, []);
@@ -42,12 +35,6 @@ export default function LiveApp() {
   useEffect(() => { loadMarkets(); const i = setInterval(loadMarkets, 20_000); return () => clearInterval(i); }, [loadMarkets]);
   useEffect(() => { if (!acct) return; loadTrader(acct.address); const i = setInterval(() => loadTrader(acct.address), 15_000); return () => clearInterval(i); }, [acct, loadTrader]);
 
-  async function connect(w: any) {
-    setErr(null);
-    try { const { accounts } = await w.features["standard:connect"].connect(); const a = accounts[0]; if (!a) throw new Error("No account returned"); setAcct({ address: a.address, label: w.name }); }
-    catch (e) { setErr(`Wallet connection ${/reject|denied|cancel/i.test(String((e as Error).message)) ? "was declined" : "failed"}.`); }
-  }
-  const valid = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(manual.trim());
 
   const pos = trader?.result?.ok ? trader.result.position : null;
   const now = Date.now();
@@ -59,24 +46,18 @@ export default function LiveApp() {
 
   return (
     <div className="space-y-5">
-      <Card title="Connect" aside={<Tag kind="live">Live · mainnet</Tag>}>
-        {acct ? (
-          <div className="flex items-center justify-between gap-3"><div className="min-w-0"><div className="text-xs text-ink-3">{acct.label}</div><div className="num truncate text-sm">{acct.address}</div></div>
-            <button onClick={() => { setAcct(null); setTrader(null); }} className="shrink-0 rounded-full border border-line px-3 py-1.5 text-sm">Disconnect</button></div>
-        ) : (
-          <div className="space-y-3">
-            <div className="flex flex-wrap gap-2">
-              {wallets.length ? wallets.map((w) => <button key={w.name} onClick={() => connect(w)} className="flex items-center gap-2 rounded-xl bg-ink px-4 py-2.5 font-semibold text-paper">{w.icon && <img src={w.icon} alt="" width={20} height={20} />}Connect {w.name}</button>)
-                : <p className="text-sm text-ink-2">No Solana wallet detected in this browser. Install Phantom or Solflare, or look up an address read-only below.</p>}
-            </div>
-            <form onSubmit={(e) => { e.preventDefault(); if (valid) setAcct({ address: manual.trim(), label: "Read-only address (no signing possible)" }); }} className="flex gap-2">
-              <label className="sr-only" htmlFor="addr">Solana address</label>
-              <input id="addr" value={manual} onChange={(e) => setManual(e.target.value)} placeholder="Or paste any address to inspect (read-only)" className="num min-w-0 flex-1 rounded-xl border border-line bg-paper px-3 py-2 text-sm" autoComplete="off" spellCheck={false} />
-              <button disabled={!valid} className="rounded-xl border border-ink px-4 py-2 text-sm font-semibold disabled:opacity-40">Inspect</button>
-            </form>
-            <p className="text-xs text-ink-3">Airbag is noncustodial and never asks for a seed phrase or private key. Connecting only reveals your public address.</p>
-          </div>)}
-      </Card>
+      {acct ? (
+        <div className="themed flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card p-4">
+          <div className="min-w-0"><div className="flex items-center gap-2"><Tag kind="live">Live · mainnet</Tag><span className="text-xs text-ink-3">{acct.label}{acct.readOnly ? " · no signing possible" : ""}</span></div><div className="num mt-1 truncate text-sm">{acct.address}</div></div>
+          <button onClick={() => { disconnect(); setTrader(null); }} className="btn shrink-0 rounded-full border border-line px-4 py-2 text-sm font-semibold hover:border-ink">Disconnect</button>
+        </div>
+      ) : (
+        <div className="themed rounded-[28px] border border-line bg-card p-8 text-center shadow-[var(--shadow-lg)] sm:p-12">
+          <h2 className="h-xl text-4xl sm:text-5xl">Connect to <em>look.</em></h2>
+          <p className="mx-auto mt-4 max-w-md text-ink-3">Read your Phoenix long and see how close liquidation is. Connecting reveals only your public address; nothing is signed.</p>
+          <div className="mt-7 flex flex-wrap justify-center gap-3"><button onClick={openModal} className="btn btn-primary rounded-full bg-signal px-7 py-3.5 font-semibold text-on-signal">Connect wallet</button><a href="/demo" className="btn rounded-full border border-line px-7 py-3.5 font-semibold hover:border-ink">Try the demo</a></div>
+        </div>
+      )}
       {err && <p role="alert" className="rounded-xl bg-danger-bg p-3 text-sm text-danger">{err}</p>}
 
       {acct && busy && !trader && <p className="text-center text-ink-3" aria-busy="true">Reading your Phoenix account…</p>}
@@ -88,6 +69,7 @@ export default function LiveApp() {
         <div className="grid gap-5 md:grid-cols-2">
           <div className="space-y-5">
             <PositionCard perp={pos.perp} mark={trader.price.price} liq={pos.liqPrice} leverage={pos.leverage} source={pos.liqSource === "phoenix" ? "Phoenix's own liquidation price" : "Computed (Phoenix did not report one)"} tag={<Tag kind="live">Live</Tag>} />
+            <Notify liq={pos.liqPrice} mark={trader.price.price} />
             <Card title="Where you stand"><Gauge liq={pos.liqPrice} mark={trader.price.price} strike={pick.ok ? pick.strike.strikeUsd : undefined} />
               <p className="mt-1 text-xs text-ink-3">Mark shown is {trader.price.source}, {Math.round((now - trader.at + trader.price.ageMs) / 1000)}s old.</p></Card>
           </div>
@@ -110,6 +92,22 @@ export default function LiveApp() {
       </dl></Card>
     </div>
   );
+}
+function Notify({ liq, mark }: { liq: number; mark: number }) {
+  const [on, setOn] = useState(false), [thr, setThr] = useState(10), last = useRef(0), supported = typeof Notification !== "undefined";
+  const dist = ((mark - liq) / mark) * 100;
+  useEffect(() => { if (on && dist < thr && Date.now() - last.current > 600_000) { last.current = Date.now(); try { new Notification("Airbag: liquidation is close", { body: `Mark is ${dist.toFixed(1)}% above liquidation ($${liq.toFixed(2)}).` }); } catch {} } }, [on, dist, thr, liq]);
+  async function toggle() { if (on) return setOn(false); if (!supported) return; const p = Notification.permission === "granted" ? "granted" : await Notification.requestPermission(); setOn(p === "granted"); }
+  const share = `/api/card?kind=live&mark=${mark.toFixed(2)}&liq=${liq.toFixed(2)}`;
+  return (
+    <Card title="Alerts and sharing">
+      <div className="space-y-3 text-sm">
+        <div className="flex items-center justify-between gap-3"><span className="text-ink-2">Browser alert when closer than</span><select aria-label="Alert threshold" value={thr} onChange={(e) => setThr(+e.target.value)} className="rounded-lg border border-line bg-paper px-2 py-1">{[5, 10, 15, 20].map((v) => <option key={v} value={v}>{v}%</option>)}</select></div>
+        <button onClick={toggle} disabled={!supported} className={`btn w-full rounded-full px-4 py-2.5 font-semibold ${on ? "bg-ink text-paper" : "border border-line hover:border-ink"} disabled:opacity-40`}>{on ? "Alerts on · tap to turn off" : supported ? "Turn on alerts" : "Alerts not supported in this browser"}</button>
+        <p className="text-xs text-ink-3">Works only while this tab is open. No account, no data leaves your browser.</p>
+        <a href={share} target="_blank" rel="noopener" className="btn block rounded-full border border-line px-4 py-2.5 text-center font-semibold hover:border-ink">Share a read-only image</a>
+      </div>
+    </Card>);
 }
 const Ok = ({ v }: { v: boolean | null }) => v === null ? <span className="text-ink-3">…</span> : v ? <span className="text-safe">OK</span> : <span className="text-danger">unavailable</span>;
 export { usd };

@@ -11,7 +11,7 @@ export const Tag = ({ kind, children }: { kind: "demo" | "live" | "model" | "rea
   return <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${c}`}>{children}</span>;
 };
 export const Card = ({ title, aside, children, tone }: { title?: string; aside?: React.ReactNode; children: React.ReactNode; tone?: "signal" }) => (
-  <section className={`rounded-2xl border bg-card p-4 sm:p-5 ${tone === "signal" ? "border-signal" : "border-line"}`}>
+  <section className={`themed min-w-0 break-words rounded-2xl border bg-card p-4 sm:p-5 ${tone === "signal" ? "border-signal" : "border-line"}`}>
     {(title || aside) && <div className="mb-3 flex items-center justify-between gap-2"><h2 className="disp text-xl">{title}</h2>{aside}</div>}
     {children}
   </section>

@@ -37,3 +37,11 @@ npm run replay               # regenerates public/replay.json byte-identically
 npx playwright test --trace off   # e2e, mobile + desktop
 ```
 Docs: `docs/architecture.md`, `docs/security.md`, `docs/methodology.md`, `docs/testing.md`, `docs/deployment.md`, `docs/limitations.md`, `SUBMISSION.md`, `MORNING-REVIEW.md`.
+
+## Connect, alerts and sharing
+
+* **Connect** (nav button): Wallet Standard Solana wallets (Phantom, Solflare, Backpack) or a read-only pasted address. Keys never leave your wallet.
+* **Email alert list** is *not* a login. It is shown only when `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` and a KV REST store (`KV_REST_API_URL`, `KV_REST_API_TOKEN`) are set; Turnstile is verified server-side and fails closed. Real email login would need an auth provider and is not built.
+* **Calculator** on the home page uses the same liquidation math as the app; results are estimates, not advice.
+* **Share image**: `/api/card?kind=calc|live&mark=&liq=&lev=` renders a labelled estimate card (inputs validated; 400 on bad input). Not a guarantee.
+* **Browser alerts** in the app fire only while the tab is open.

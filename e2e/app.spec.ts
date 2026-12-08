@@ -12,8 +12,9 @@ test("home explains the product, links work, no horizontal overflow", async ({ p
 });
 
 test("live mode never fakes a purchase: buy is disabled and the reason is shown", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("textbox", { name: "Solana address" }).fill("6qmpC6JnxSQiEpGyqjhDX9JupB6amm55jBZf2iJrssuv");
+  await page.goto("/app");
+  await page.getByRole("button", { name: "Connect wallet" }).click();
+  await page.getByPlaceholder("Paste a Solana address").fill("6qmpC6JnxSQiEpGyqjhDX9JupB6amm55jBZf2iJrssuv");
   await page.getByRole("button", { name: "Inspect" }).click();
   // Real Phoenix account that is NOT eligible for V1: the app must say why instead of showing a position.
   await expect(page.getByText("not eligible for V1")).toBeVisible({ timeout: 30_000 });
