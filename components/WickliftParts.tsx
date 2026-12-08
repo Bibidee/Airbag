@@ -1,7 +1,7 @@
 "use client";
 import { formatUsdc, MICRO } from "@/lib/money";
 import type { PhoenixPosition } from "@/lib/phoenix";
-import type { SizeResult, StrikeQuote, PickResult } from "@/lib/airbag";
+import type { SizeResult, StrikeQuote, PickResult } from "@/lib/wicklift";
 import type { Perp } from "@/lib/liq";
 import { liqPriceLong } from "@/lib/liq";
 
@@ -64,7 +64,7 @@ export function QuoteCard({ pick, size, perp, ageMs, stale, tag, mode = "live" }
   if (!pick.ok) return (
     <Card title="Protection quote" aside={tag}>
       <p role="status" className="rounded-xl bg-warn-bg p-3 text-sm text-warn"><b>No protection offered.</b> {pick.message}</p>
-      <p className="mt-2 text-xs text-ink-3">Looked for a strike between {usd(pick.windowLow)} (liquidation + 3%) and {usd(pick.windowHigh)} (just under the mark). Airbag says no rather than selling you something that cannot trigger in time.</p>
+      <p className="mt-2 text-xs text-ink-3">Looked for a strike between {usd(pick.windowLow)} (liquidation + 3%) and {usd(pick.windowHigh)} (just under the mark). Wicklift says no rather than selling you something that cannot trigger in time.</p>
     </Card>
   );
   const s = pick.strike;
@@ -82,7 +82,7 @@ export function QuoteCard({ pick, size, perp, ageMs, stale, tag, mode = "live" }
             <Row k="Liquidation price" v={<><span className="text-ink-3 line-through">{usd(size.currentLiq)}</span> → <span className="text-safe">{usd(size.newLiq)}</span></>} strong />
           </dl>
           <div className="mt-3 rounded-xl bg-paper p-3 text-xs text-ink-2">
-            <b className="text-ink">Compare before you buy.</b> Posting the same {fm(size.premium)} as margin <i>today</i> moves liquidation to <b className="num">{usd(size.newLiqIfPremiumAsMargin)}</b>. Closing {size.reduceInstead.pctClosed.toFixed(0)}% of the position instead reaches <b className="num">{usd(size.reduceInstead.liqPrice)}</b> with no premium, but that realizes P&L, pays taker fees and permanently reduces your exposure. Airbag only wins if SOL dips <i>and</i> the contract pays more than it cost.
+            <b className="text-ink">Compare before you buy.</b> Posting the same {fm(size.premium)} as margin <i>today</i> moves liquidation to <b className="num">{usd(size.newLiqIfPremiumAsMargin)}</b>. Closing {size.reduceInstead.pctClosed.toFixed(0)}% of the position instead reaches <b className="num">{usd(size.reduceInstead.liqPrice)}</b> with no premium, but that realizes P&L, pays taker fees and permanently reduces your exposure. Wicklift only wins if SOL dips <i>and</i> the contract pays more than it cost.
           </div>
           {size.warnings.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-warn">{size.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
         </>)}

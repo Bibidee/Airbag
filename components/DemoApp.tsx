@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { pickStrike, sizeCover, type SizeResult } from "@/lib/airbag";
+import { pickStrike, sizeCover, type SizeResult } from "@/lib/wicklift";
 import { liqPriceLong, leverageAt } from "@/lib/liq";
 import { microFromNumber, formatUsdc } from "@/lib/money";
 import { newRescue, reduce, timeline, isDone, type Step } from "@/lib/rescue";
 import { ALERT_BID, ALERT_PROXIMITY, DEMO_LIQ, DEMO_PERP, DEMO_START_MARK, SCENARIOS, alertReason, demoBid, demoStrikes, type Scenario } from "@/lib/demo";
-import { Card, Gauge, PositionCard, QuoteCard, Row, Tag, usd } from "./AirbagParts";
+import { Card, Gauge, PositionCard, QuoteCard, Row, Tag, usd } from "./WickliftParts";
 
 const BUDGET = microFromNumber(33);
 const fm = (m: bigint) => formatUsdc(m, 2);
@@ -83,9 +83,9 @@ function Demo({ onReset }: { onReset: () => void }) {
 
       <section aria-labelledby="how" className="rounded-2xl border border-line bg-card p-4">
         <h2 id="how" className="disp text-xl">What is this demo?</h2>
-        <p className="mt-1 text-sm text-ink-2">You hold a leveraged SOL long. If SOL falls to your <b className="text-danger">liquidation price</b>, the position is closed. Airbag buys a cheap “SOL will touch $X” contract in advance. If SOL falls toward it, the contract becomes valuable: you sell it and the cash goes into your margin, which pushes your liquidation price lower. It is all pretend here: no wallet, no money.</p>
+        <p className="mt-1 text-sm text-ink-2">You hold a leveraged SOL long. If SOL falls to your <b className="text-danger">liquidation price</b>, the position is closed. Wicklift buys a cheap “SOL will touch $X” contract in advance. If SOL falls toward it, the contract becomes valuable: you sell it and the cash goes into your margin, which pushes your liquidation price lower. It is all pretend here: no wallet, no money.</p>
         <ol className="mt-3 grid gap-2 text-sm sm:grid-cols-4">
-          {["Buy the protection", "Drop SOL's price with the red buttons", "Tap “Deploy Airbag” when the alert shows", "Sign twice: sale, then deposit"].map((t, i) => (
+          {["Buy the protection", "Drop SOL's price with the red buttons", "Tap “Deploy Wicklift” when the alert shows", "Sign twice: sale, then deposit"].map((t, i) => (
             <li key={t} className={`flex items-start gap-2 rounded-xl border p-3 ${guide === i + 1 ? "border-signal bg-signal/20 font-semibold" : guide > i + 1 ? "border-line bg-paper-2 text-ink-3" : "border-line"}`}><span className="num grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ink text-xs text-paper">{guide > i + 1 ? "✓" : i + 1}</span>{t}</li>))}
         </ol>
         {guide === 5 && <p className="mt-3 rounded-xl bg-safe-bg p-3 text-sm font-semibold text-safe">Finished. Your liquidation price moved lower. Press “Reset demo” to try a different scenario.</p>}
@@ -139,7 +139,7 @@ function Rescue({ step, r, act, sig, scenario, expected, liq }: any) {
     deposit_submitted: ["Deposit submitted", "Rescue counts only when Phoenix credits the margin."],
     rescued: ["Margin credited ✓", "Phoenix credited the deposit and the position is still open."],
     sale_failed: ["Sale failed", "No USDC arrived. Nothing was deposited."], deposit_failed: ["Deposit failed", "Your USDC is safe in your wallet."],
-    uncertain_deposit: ["Deposit status uncertain", "Airbag will not resubmit blindly: that could deposit twice."], liquidated: ["Liquidated", "The position was gone before margin was credited. This is a failed rescue."], cancelled: ["Cancelled", ""],
+    uncertain_deposit: ["Deposit status uncertain", "Wicklift will not resubmit blindly: that could deposit twice."], liquidated: ["Liquidated", "The position was gone before margin was credited. This is a failed rescue."], cancelled: ["Cancelled", ""],
   };
   const [head, body] = banner[step] ?? [step, ""];
   const bad = ["sale_failed", "deposit_failed", "liquidated", "uncertain_deposit", "sale_partial"].includes(step);
@@ -150,7 +150,7 @@ function Rescue({ step, r, act, sig, scenario, expected, liq }: any) {
         <div className={`font-semibold ${good ? "inflate" : ""}`}>{head}</div><div className="text-sm">{body}</div>
       </div>
       <div className="mt-3 space-y-2">
-        {step === "alerted" && <button className="btn btn-primary w-full rounded-xl bg-signal px-4 py-3.5 text-lg font-bold text-on-signal shadow-md" onClick={() => act({ type: "USER_TAP", at: Date.now() })}>Deploy Airbag</button>}
+        {step === "alerted" && <button className="btn btn-primary w-full rounded-xl bg-signal px-4 py-3.5 text-lg font-bold text-on-signal shadow-md" onClick={() => act({ type: "USER_TAP", at: Date.now() })}>Deploy Wicklift</button>}
         {step === "awaiting_sale_signature" && <div className="grid grid-cols-2 gap-2"><button className="btn rounded-xl border-2 border-line px-3 py-3 font-medium" onClick={() => act({ type: "SALE_REJECTED_BY_USER", at: Date.now() })}>Reject</button>
           <button className="btn rounded-xl bg-ink px-3 py-3 font-semibold text-paper shadow-md" onClick={() => act({ type: "SALE_SIGNED_SUBMITTED", at: Date.now(), signature: sig("sale"), lastValidBlockHeight: 1000 })}>Sign sale (demo)</button>
           <p className="col-span-2 text-xs text-ink-3">Selling to estimate {fmUsd(expected)} USDC at ~0.85 bid.</p></div>}

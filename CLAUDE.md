@@ -1,6 +1,6 @@
 # CLAUDE.md: guidance for AI/dev sessions
 
-Airbag = liquidation protection for one Phoenix SOL long (USDC collateral), priced by Kalshi KXSOLMINMON touch contracts via DFlow. Do not change the concept or add BTC/shorts/autonomy/AI/tokens.
+Wicklift = liquidation protection for one Phoenix SOL long (USDC collateral), priced by Kalshi KXSOLMINMON touch contracts via DFlow. Do not change the concept or add BTC/shorts/autonomy/AI/tokens.
 
 ## Hard rules
 * Noncustodial. Never ask for or handle keys/seeds. No real-money trades or mainnet spending without the owner's explicit authorization.

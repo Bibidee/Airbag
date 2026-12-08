@@ -5,12 +5,12 @@
  * Four arms get the SAME starting wealth (account margin + a $33 budget) and the SAME sell-early rule:
  *   1. none    — keep the $33 in the wallet, no protection.
  *   2. margin  — post the $33 as extra margin at entry.
- *   3. airbag  — buy the Kalshi "SOL below $K" touch contract, sell it on the alert, deposit proceeds as margin.
- *   4. expiry  — "SOL below $K at month end", sold at the same moment as Airbag. MODEL-PRICED (no Kalshi history exists).
+ *   3. wicklift  — buy the Kalshi "SOL below $K" touch contract, sell it on the alert, deposit proceeds as margin.
+ *   4. expiry  — "SOL below $K at month end", sold at the same moment as Wicklift. MODEL-PRICED (no Kalshi history exists).
  * Every episode is reported, including misses.
  */
 import { SOL_RISK, liqPriceLong, equityAt } from "./liq";
-import { pickStrike, StrikeQuote, BookLevel } from "./airbag";
+import { pickStrike, StrikeQuote, BookLevel } from "./wicklift";
 import { kalshiTakerFee } from "./money";
 
 export interface Minute { t: number; low: number; high: number; close: number }
@@ -66,7 +66,7 @@ export interface Episode {
   lowestPrice: number; lowestTs: number;
   originalLiq: number;
   none: ArmResult; margin: ArmResult;
-  airbag: ArmResult & {
+  wicklift: ArmResult & {
     outcome: Outcome; ticker: string | null; strike: number | null; contracts: number; premium: number; askPaid: number | null;
     alertTs: number | null; alertReason: "bid" | "proximity" | null; saleTs: number | null; saleBid: number | null; saleNet: number; creditTs: number | null;
     marketClosedTs: number | null; settlementTs: number | null; touched: boolean; newLiq: number | null;
@@ -243,12 +243,12 @@ export function runEpisode(prep: Prepared, markets: KMarket[], books: Map<string
   const pick = pickStrike(originalLiq, quotes, { markPrice: entry, nowMs: entryTs * 1000, bufferPct: p.bufferPct, minHeadroomPct: p.headroomPct, minBidDepth: 0n, maxAgeMs: Infinity });
   const base = { id: `${event}@${entryTs}x${leverage}`, event, leverage, entryTs, entryPrice: entry, horizonTs, endPrice, lowestPrice: lowest, lowestTs, originalLiq, none, margin };
 
-  const emptyArm = (reason: string | null): Episode["airbag"] => ({
+  const emptyArm = (reason: string | null): Episode["wicklift"] => ({
     ...none, wealth: none.wealth, outcome: "no_match", ticker: null, strike: null, contracts: 0, premium: 0, askPaid: null, alertTs: null, alertReason: null, saleTs: null, saleBid: null,
     saleNet: 0, creditTs: null, marketClosedTs: null, settlementTs: null, touched: false, newLiq: null, wickBeforeTouch: false, noMatchReason: reason, payoutAtSettlement: 0, minutesLiqToCredit: null,
   });
   if (!pick.ok) {
-    return { ...base, airbag: emptyArm(pick.code), expiry: p.expiryMode === "independent" ? independentExpiry() : noExpiry() };
+    return { ...base, wicklift: emptyArm(pick.code), expiry: p.expiryMode === "independent" ? independentExpiry() : noExpiry() };
   }
   const mk = markets.find((m) => m.ticker === pick.strike.ticker)!, book = books.get(mk.ticker)!, K = mk.strike;
   const askPaid = Math.min(0.99, Number(pick.strike.yesAsk[0].priceMicro) / 1e6 + p.buySlippage);
@@ -256,7 +256,7 @@ export function runEpisode(prep: Prepared, markets: KMarket[], books: Map<string
   let N = Math.floor(p.budget / askPaid);
   const premiumOf = (n: number) => n * askPaid + Number(kalshiTakerFee(BigInt(n), BigInt(Math.round(askPaid * 1e6)))) / 1e6;
   while (N > 0 && premiumOf(N) > p.budget) N--;
-  if (N <= 0) return { ...base, airbag: emptyArm("budget_too_small"), expiry: p.expiryMode === "independent" ? independentExpiry() : noExpiry() };
+  if (N <= 0) return { ...base, wicklift: emptyArm("budget_too_small"), expiry: p.expiryMode === "independent" ? independentExpiry() : noExpiry() };
   const premium = premiumOf(N), cash0 = p.budget - premium;
 
   // watch for the alert from entry; the alert is evaluated at the END of each minute (no lookahead)
@@ -272,13 +272,13 @@ export function runEpisode(prep: Prepared, markets: KMarket[], books: Map<string
     if (m.close <= K * (1 + p.alertProximityPct / 100)) { alertIdx = i; alertReason = "proximity"; break; }
   }
   const marketResolvedYes = mk.result === "yes", settlementTs = mk.settlementTs ?? closeTs;
-  let airbag: Episode["airbag"]; let saleTsForExpiry: number | null = null;
+  let wicklift: Episode["wicklift"]; let saleTsForExpiry: number | null = null;
   const touched = marketResolvedYes && closeTs <= horizonTs;
   const closedTs = marketResolvedYes ? closeTs : null;
 
-  const finish = (w: { liqAt: number | null; collateralEnd: number; credited: boolean }, o: Partial<Episode["airbag"]>, cashEnd: number, liqNow: number): Episode["airbag"] => {
+  const finish = (w: { liqAt: number | null; collateralEnd: number; credited: boolean }, o: Partial<Episode["wicklift"]>, cashEnd: number, liqNow: number): Episode["wicklift"] => {
     const acct = settle(w, p.notional, entry, endPrice, liqNow, p.liqResidualFraction);
-    const a = { ...emptyArm(null), ...o, liquidatedAt: w.liqAt, liqPrice: liqNow, accountEnd: acct, cashEnd, wealth: acct + cashEnd } as Episode["airbag"];
+    const a = { ...emptyArm(null), ...o, liquidatedAt: w.liqAt, liqPrice: liqNow, accountEnd: acct, cashEnd, wealth: acct + cashEnd } as Episode["wicklift"];
     return a;
   };
   const common = { ticker: mk.ticker, strike: K, contracts: N, premium, askPaid, marketClosedTs: closedTs, settlementTs: marketResolvedYes ? settlementTs : null, touched };
@@ -288,8 +288,8 @@ export function runEpisode(prep: Prepared, markets: KMarket[], books: Map<string
     const w = walk(prep, i0, iH + 1, p.notional, entry, C, null);
     const payout = marketResolvedYes ? N : 0;
     const wickBefore = w.liqAt !== null && (!marketResolvedYes || w.liqAt < closeTs);
-    airbag = finish(w, { ...common, outcome: w.liqAt !== null ? "too_late_liquidated" : "never_alerted_survived", wickBeforeTouch: wickBefore, payoutAtSettlement: payout, noMatchReason: null }, cash0 + payout, originalLiq);
-    if (w.liqAt !== null) airbag.minutesLiqToCredit = null;
+    wicklift = finish(w, { ...common, outcome: w.liqAt !== null ? "too_late_liquidated" : "never_alerted_survived", wickBeforeTouch: wickBefore, payoutAtSettlement: payout, noMatchReason: null }, cash0 + payout, originalLiq);
+    if (w.liqAt !== null) wicklift.minutesLiqToCredit = null;
   } else {
     const tAlert = prep.minutes[alertIdx].t + 60, tSale = tAlert + p.tapSec;
     saleTsForExpiry = tSale;
@@ -302,7 +302,7 @@ export function runEpisode(prep: Prepared, markets: KMarket[], books: Map<string
       const w = walk(prep, i0, iH + 1, p.notional, entry, C, marketResolvedYes ? { ts: settlementTs + p.tapSec + p.depositSec, amount: N } : null);
       const credited = w.credited;
       const liqNow = originalLiq;
-      airbag = finish(w, { ...common, outcome: w.liqAt !== null ? "no_sale_possible_liquidated" : "no_sale_possible_survived", alertTs: tAlert, alertReason, wickBeforeTouch: w.liqAt !== null && !marketResolvedYes, payoutAtSettlement: credited ? 0 : (marketResolvedYes ? N : 0), creditTs: credited ? settlementTs + p.tapSec + p.depositSec : null }, cash0 + (credited ? 0 : (marketResolvedYes ? N : 0)), liqNow);
+      wicklift = finish(w, { ...common, outcome: w.liqAt !== null ? "no_sale_possible_liquidated" : "no_sale_possible_survived", alertTs: tAlert, alertReason, wickBeforeTouch: w.liqAt !== null && !marketResolvedYes, payoutAtSettlement: credited ? 0 : (marketResolvedYes ? N : 0), creditTs: credited ? settlementTs + p.tapSec + p.depositSec : null }, cash0 + (credited ? 0 : (marketResolvedYes ? N : 0)), liqNow);
     } else {
       const Ns = Math.max(1, Math.floor(N * p.saleFillFraction)), unsold = N - Ns; // depth unobserved: only a fraction may fill; the rest is held to settlement
       const gross = Ns * bid, fee = Number(kalshiTakerFee(BigInt(Ns), BigInt(Math.round(bid * 1e6)))) / 1e6, net = gross - fee;
@@ -315,7 +315,7 @@ export function runEpisode(prep: Prepared, markets: KMarket[], books: Map<string
       if (w.liqAt !== null) outcome = w.credited ? "rescued_then_liquidated" : "too_late_liquidated";
       else outcome = survivedOrig ? "deployed_not_needed_survived" : "rescued_survived";
       const liqNow = w.credited ? newLiq : originalLiq;
-      airbag = finish(w, { ...common, outcome, alertTs: tAlert, alertReason, saleTs: tSale, saleBid: bid, saleNet: net, creditTs: w.credited ? creditTs : null, newLiq,
+      wicklift = finish(w, { ...common, outcome, alertTs: tAlert, alertReason, saleTs: tSale, saleBid: bid, saleNet: net, creditTs: w.credited ? creditTs : null, newLiq,
         wickBeforeTouch: outcome === "too_late_liquidated" && !touched, payoutAtSettlement: 0, minutesLiqToCredit: w.liqAt !== null ? Math.round((creditTs - w.liqAt) / 60) : null },
         cash0 + (w.credited ? 0 : net) + lateCash, liqNow);
     }
@@ -323,7 +323,7 @@ export function runEpisode(prep: Prepared, markets: KMarket[], books: Map<string
 
   // arm 4: expiry hedge (MODEL). coupled (legacy): same strike and sale moment as the touch contract. independent: own strike and own alert.
   const expiry = p.expiryMode === "independent" ? independentExpiry() : buildExpiry(K, saleTsForExpiry);
-  return { ...base, airbag, expiry };
+  return { ...base, wicklift, expiry };
 }
 
 

@@ -9,7 +9,7 @@ const y = (p: number) => PY + (1 - (p - LO) / (HI - LO)) * (H - 2 * PY);
 export const priceAt = (t: number) => { const e = t * t * (3 - 2 * t); return MARK0 - 38.5 * e + Math.sin(t * 17) * 1.6 * (1 - t * 0.4) + (t > 0.62 && t < 0.78 ? -((t - 0.62) * 22) * 0.6 : 0); };
 export type Stage = "watch" | "alert" | "deployed";
 export const stageAt = (p: number): Stage => (p <= STRIKE ? "deployed" : p <= 132 ? "alert" : "watch");
-const COPY: Record<Stage, [string, string]> = { watch: ["Watching", "Mark is far from liquidation. Airbag only listens."], alert: ["Alert", "The gap is narrowing. Your contract is gaining value."], deployed: ["Airbag armed", "Sell the contract, then deposit the USDC. You sign both."] };
+const COPY: Record<Stage, [string, string]> = { watch: ["Watching", "Mark is far from liquidation. Wicklift only listens."], alert: ["Alert", "The gap is narrowing. Your contract is gaining value."], deployed: ["Wicklift armed", "Sell the contract, then deposit the USDC. You sign both."] };
 
 export function WickScene({ t, onScrub, label = true, compact = false }: { t: number; onScrub?: (t: number) => void; label?: boolean; compact?: boolean }) {
   const pts = useMemo(() => Array.from({ length: 81 }, (_, i) => [i / 80, priceAt(i / 80)] as const), []);

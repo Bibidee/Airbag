@@ -1,7 +1,7 @@
 # The DFlow / Kalshi situation (verified 8 Dec 2026)
 
-**Short version.** Airbag's intended live purchase route (Kalshi KXSOLMINMON touch contracts through DFlow) is not currently available.
-This is an upstream access decision, not a rate-limit or a bug on our side. Airbag keeps everything that is real
+**Short version.** Wicklift's intended live purchase route (Kalshi KXSOLMINMON touch contracts through DFlow) is not currently available.
+This is an upstream access decision, not a rate-limit or a bug on our side. Wicklift keeps everything that is real
 (Phoenix reads, live Kalshi order books, replay) and a clearly labelled sandbox. No live purchase exists.
 
 ## What the primary sources say
@@ -35,7 +35,7 @@ Adopting it would change the financial mechanism (different oracle, window and f
 and it needs a Jupiter API key, region handling, a wallet transaction flow we have not built, and a real-money test only the
 owner can authorise. **We did not integrate it.** It is documented here as a possible follow-up for the owner to decide.
 
-## What Airbag does about it
+## What Wicklift does about it
 * Live purchase is **off** and the UI says so. No fill is ever simulated in live mode.
 * `/status` reports the DFlow probe result and, since 8 Dec 2026, this explanation.
 * The Demo (scripted) and Wick Replay (real Kalshi history, model-priced expiry) are unaffected and labelled.
@@ -49,7 +49,7 @@ owner can authorise. **We did not integrate it.** It is documented here as a pos
    * From `fra1`, Jupiter does NOT return `unsupported_region` for a buy build (from our US-based tooling it does).
    * `POST /orders` for a $5 YES buy on an open SOL dip market returned a real unsigned transaction. Decoded (address lookup tables resolved over RPC): compute-budget, create JupUSD ATA, a Jupiter aggregator swap (USDC to JupUSD), and a Jupiter prediction-program order; the user is the fee payer, with a second READ-ONLY signer (a Jupiter keeper). The program ids and the keeper are pinned in `lib/jupiter-guard.ts` and were observed from that response, not from Jupiter's docs.
    * Because aggregator instruction data is not hand-decoded, the server also SIMULATES the unsigned transaction and refuses it unless the user's USDC falls by at most the authorized amount and SOL by at most 0.025.
-   * Sell (`DELETE /positions/{pubkey}`) could not be exercised without an open position, so it is guarded the same way but untested against a real response. Proceeds may arrive as JupUSD; Airbag does not swap and deposits only USDC it observes.
+   * Sell (`DELETE /positions/{pubkey}`) could not be exercised without an open position, so it is guarded the same way but untested against a real response. Proceeds may arrive as JupUSD; Wicklift does not swap and deposits only USDC it observes.
    * The Phoenix deposit builder (`/api/phoenix/deposit`) builds with the Rise SDK, re-verifies the instructions and the trader account (re-derived independently), and simulates; it was built successfully for a real public account (never signed).
 3. **Coverage limit.** Jupiter currently lists SOL dip strikes at $10/$20/$30/$40/$50 (December monthly, a weekly and the 2026 yearly event). The strike must sit between liquidation + 3% and the mark, so only positions with a liquidation price below about $48 can be matched at today's ~$60 mark. The verified example account (liq $53.70) gets "no protection offered".
 4. **Different contract.** Polymarket "Solana dip" resolves on a Binance SOL/USDT 1-minute low, not Kalshi's index; fees and the $5 minimum differ. The Wick Replay studied the Kalshi contract and does not describe this one.

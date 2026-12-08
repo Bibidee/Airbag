@@ -6,7 +6,7 @@ const noOverflow = async (page: any) => expect(await page.evaluate(() => documen
 
 test("home explains the product, links work, no horizontal overflow", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Buy the airbag before the wick");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Lift your liquidation price before the wick");
   await expect(page.getByText("not a guarantee").first()).toBeVisible();
   await noOverflow(page);
   await page.getByRole("link", { name: "Try the demo", exact: true }).click();
@@ -28,7 +28,7 @@ test("demo: full successful rescue with two separate signatures and credited mar
   await expect(page.getByText("Simulated. No wallet, no funds, no real market.")).toBeVisible();
   await page.getByRole("button", { name: /Buy .* contracts/ }).click();
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "SOL -5%" }).click();
-  await page.getByRole("button", { name: "Deploy Airbag" }).click();
+  await page.getByRole("button", { name: "Deploy Wicklift" }).click();
   await page.getByRole("button", { name: /Sign sale/ }).click();
   await page.getByRole("button", { name: /Sign deposit/ }).click({ timeout: 15_000 });
   await expect(page.getByText("Margin credited ✓")).toBeVisible({ timeout: 15_000 });
@@ -41,7 +41,7 @@ test("demo: too-late scenario ends as a failed rescue, not a success", async ({ 
   await page.getByRole("combobox").selectOption("too_late");
   await page.getByRole("button", { name: /Buy .* contracts/ }).click();
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "SOL -5%" }).click();
-  await page.getByRole("button", { name: "Deploy Airbag" }).click();
+  await page.getByRole("button", { name: "Deploy Wicklift" }).click();
   await page.getByRole("button", { name: /Sign sale/ }).click();
   await page.getByRole("button", { name: /Sign deposit/ }).click({ timeout: 15_000 });
   await expect(page.getByText("Liquidated").first()).toBeVisible({ timeout: 15_000 });
@@ -53,7 +53,7 @@ test("demo: failed sale offers a retry; reset restores a clean state", async ({ 
   await page.getByRole("combobox").selectOption("sale_fails");
   await page.getByRole("button", { name: /Buy .* contracts/ }).click();
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "SOL -5%" }).click();
-  await page.getByRole("button", { name: "Deploy Airbag" }).click();
+  await page.getByRole("button", { name: "Deploy Wicklift" }).click();
   await page.getByRole("button", { name: /Sign sale/ }).click();
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 10_000 });
   await page.getByRole("button", { name: "Reset demo" }).click();
@@ -64,7 +64,7 @@ test("replay: shows every leverage, featured cases incl. empty rules, and caveat
   await page.goto("/replay");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Did it actually help");
   for (const l of ["3x", "5x", "10x"]) { await page.getByRole("button", { name: l, exact: true }).click(); await expect(page.getByText(/Across all \d+ episodes/)).toBeVisible(); }
-  await page.getByRole("tab", { name: "Airbag arrives too late" }).click();
+  await page.getByRole("tab", { name: "Wicklift arrives too late" }).click();
   await expect(page.locator("#feat").locator("xpath=..")).toContainText(/Rule:/);
   await expect(page.getByText("What this replay cannot tell you")).toBeVisible();
   await noOverflow(page);

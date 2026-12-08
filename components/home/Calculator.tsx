@@ -26,7 +26,7 @@ export function Calculator() {
         <Field id="c-entry" label="Entry price" v={entry} set={setEntry} suffix="USD" step="0.1" />
         <Field id="c-coll" label="USDC margin" v={coll} set={setColl} suffix="USDC" step="1" />
         <Field id="c-mark" label="Mark price now" v={mark} set={setMark} suffix="USD" step="0.1" />
-        <p className="col-span-2 text-xs mute">Uses the same margin model as the demo and replay (Phoenix cross margin, SOL tier 1). For a live account Airbag shows Phoenix’s own liquidation price instead. Funding is ignored.</p>
+        <p className="col-span-2 text-xs mute">Uses the same margin model as the demo and replay (Phoenix cross margin, SOL tier 1). For a live account Wicklift shows Phoenix’s own liquidation price instead. Funding is ignored.</p>
       </div>
       <div className="flex flex-col justify-between gap-6 rounded-2xl bg-paper p-5 sm:p-7" aria-live="polite">
         {r ? (<>

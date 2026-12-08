@@ -1,10 +1,10 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWallet } from "./WalletProvider";
-import { pickStrike, sizeCover, type StrikeQuote } from "@/lib/airbag";
+import { pickStrike, sizeCover, type StrikeQuote } from "@/lib/wicklift";
 import { microFromNumber } from "@/lib/money";
 import LiveProtect from "./LiveProtect";
-import { Card, Gauge, PositionCard, QuoteCard, Row, Tag, usd } from "./AirbagParts";
+import { Card, Gauge, PositionCard, QuoteCard, Row, Tag, usd } from "./WickliftParts";
 
 const BUDGET = microFromNumber(33);
 const toQuote = (q: any, now: number): StrikeQuote => ({
@@ -12,8 +12,8 @@ const toQuote = (q: any, now: number): StrikeQuote => ({
   yesBid: q.yesBid.map((l: any) => ({ priceMicro: BigInt(l.p), qty: BigInt(l.q) })), yesAsk: q.yesAsk.map((l: any) => ({ priceMicro: BigInt(l.p), qty: BigInt(l.q) })),
 });
 const REJ: Record<string, string> = {
-  no_account: "No Phoenix account found for this address.", no_position: "No open position on this account.", not_sol: "Airbag V1 supports SOL only.",
-  short: "Airbag V1 supports long positions only.", multiple_positions: "More than one open position: V1 needs exactly one.", open_orders: "Resting orders exist: V1 needs none.",
+  no_account: "No Phoenix account found for this address.", no_position: "No open position on this account.", not_sol: "Wicklift V1 supports SOL only.",
+  short: "Wicklift V1 supports long positions only.", multiple_positions: "More than one open position: V1 needs exactly one.", open_orders: "Resting orders exist: V1 needs none.",
   spot_collateral: "Non-USDC collateral detected: V1 supports USDC-only margin.", ambiguous_accounts: "Several Phoenix subaccounts hold positions; pick one explicitly.",
 };
 
@@ -78,7 +78,7 @@ export default function LiveApp() {
           <p className="mt-3 text-xs text-ink-3">V1 protects one SOL long with USDC collateral and no other positions or resting orders. We do not guess about anything else.</p></Card>)}
 
       {pos && pos.liqPrice <= 0 && trader && (
-        <Card title="No liquidation price right now"><p className="text-sm text-ink-2">Phoenix reports this account as not liquidatable at its current state ({pos.collateralUsdc.toLocaleString("en-US", { maximumFractionDigits: 0 })} USDC collateral against {pos.sizeSol} SOL, about {pos.leverage.toFixed(2)}× leverage). There is nothing for Airbag to protect until leverage rises.</p></Card>)}
+        <Card title="No liquidation price right now"><p className="text-sm text-ink-2">Phoenix reports this account as not liquidatable at its current state ({pos.collateralUsdc.toLocaleString("en-US", { maximumFractionDigits: 0 })} USDC collateral against {pos.sizeSol} SOL, about {pos.leverage.toFixed(2)}× leverage). There is nothing for Wicklift to protect until leverage rises.</p></Card>)}
       {pos && pos.liqPrice > 0 && pick && trader && (
         <div className="grid gap-5 md:grid-cols-2">
           <div className="space-y-5">
@@ -108,7 +108,7 @@ export default function LiveApp() {
 function Notify({ liq, mark }: { liq: number; mark: number }) {
   const [on, setOn] = useState(false), [thr, setThr] = useState(10), last = useRef(0), supported = typeof Notification !== "undefined";
   const dist = ((mark - liq) / mark) * 100;
-  useEffect(() => { if (on && dist < thr && Date.now() - last.current > 600_000) { last.current = Date.now(); try { new Notification("Airbag: liquidation is close", { body: `Mark is ${dist.toFixed(1)}% above liquidation ($${liq.toFixed(2)}).` }); } catch {} } }, [on, dist, thr, liq]);
+  useEffect(() => { if (on && dist < thr && Date.now() - last.current > 600_000) { last.current = Date.now(); try { new Notification("Wicklift: liquidation is close", { body: `Mark is ${dist.toFixed(1)}% above liquidation ($${liq.toFixed(2)}).` }); } catch {} } }, [on, dist, thr, liq]);
   async function toggle() { if (on) return setOn(false); if (!supported) return; const p = Notification.permission === "granted" ? "granted" : await Notification.requestPermission(); setOn(p === "granted"); }
   const share = `/api/card?kind=live&mark=${mark.toFixed(2)}&liq=${liq.toFixed(2)}`;
   return (

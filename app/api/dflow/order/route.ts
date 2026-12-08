@@ -6,7 +6,7 @@ import { USDC_MINT } from "@/lib/phoenix";
 import { guardBase64Transaction } from "@/lib/tx-guard";
 export const dynamic = "force-dynamic";
 
-const TICKER = /^KXSOLMINMON-SOL-[A-Z0-9-]{1,40}$/; // the only market family Airbag V1 supports
+const TICKER = /^KXSOLMINMON-SOL-[A-Z0-9-]{1,40}$/; // the only market family Wicklift V1 supports
 /** DFlow program ids that may appear in a returned transaction. The owner sets these ONLY after verifying them from DFlow's own documentation. Empty => every provider transaction is rejected (fail closed). */
 const providerPrograms = () => (process.env.DFLOW_PROGRAM_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 
@@ -25,7 +25,7 @@ export async function GET(req: Request) {
   if (!st.liveTradingEnabled) return NextResponse.json({ error: "live_trading_disabled", reason: st.reason }, { status: 503 });
   try {
     const info = await getOutcomeInfo(ticker);
-    if (!info.settlesInUsdc) return NextResponse.json({ error: "unsupported_settlement", detail: "Market does not settle in USDC; Airbag V1 supports USDC only." }, { status: 422 });
+    if (!info.settlesInUsdc) return NextResponse.json({ error: "unsupported_settlement", detail: "Market does not settle in USDC; Wicklift V1 supports USDC only." }, { status: 422 });
     if (info.status !== "active" && info.status !== "open") return NextResponse.json({ error: "market_not_open", detail: info.status }, { status: 422 });
     const req2 = side === "buy" ? { inputMint: USDC_MINT, outputMint: info.yesMint, amount: BigInt(amount!), userPublicKey: user!, slippageBps: 100 } : { inputMint: info.yesMint, outputMint: USDC_MINT, amount: BigInt(amount!), userPublicKey: user!, slippageBps: 100 };
     const url = orderUrl(req2, DFLOW_TRADE);

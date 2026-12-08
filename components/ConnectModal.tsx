@@ -78,7 +78,7 @@ export function ConnectModal() {
               </section>
             )}
             {err && <p role="alert" className="rounded-xl bg-danger-bg p-3 text-sm text-danger">{err}</p>}
-            <p className="text-xs mute">Airbag is noncustodial. It never asks for a seed phrase or private key, and every transaction is signed in your own wallet.</p>
+            <p className="text-xs mute">Wicklift is noncustodial. It never asks for a seed phrase or private key, and every transaction is signed in your own wallet.</p>
           </div>
         )}
       </div>

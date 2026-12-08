@@ -21,14 +21,14 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     pick(); const off = api.on("register", pick); return () => { off(); };
   }, []);
   // Only public, read-only addresses are remembered (session only). Wallet sessions are never restored without a fresh approval.
-  useEffect(() => { try { const a = sessionStorage.getItem("airbag:watch"); if (a && isAddr(a)) setAcct({ address: a, label: "Read-only address", readOnly: true }); } catch {} }, []);
+  useEffect(() => { try { const a = sessionStorage.getItem("wicklift:watch"); if (a && isAddr(a)) setAcct({ address: a, label: "Read-only address", readOnly: true }); } catch {} }, []);
   const connect = useCallback(async (w: any) => {
     setErr(null);
     try { const { accounts } = await w.features["standard:connect"].connect(); const a = accounts[0]; if (!a) throw new Error("No account returned"); live.current = { wallet: w, account: a }; setAcct({ address: a.address, label: w.name, readOnly: false }); setModal(false); }
     catch (e) { setErr(`Wallet connection ${/reject|denied|cancel/i.test(String((e as Error).message)) ? "was declined" : "failed"}.`); }
   }, []);
-  const watch = useCallback((addr: string) => { const a = addr.trim(); if (!isAddr(a)) return; setAcct({ address: a, label: "Read-only address", readOnly: true }); try { sessionStorage.setItem("airbag:watch", a); } catch {} setModal(false); }, []);
-  const disconnect = useCallback(() => { live.current = null; setAcct(null); try { sessionStorage.removeItem("airbag:watch"); } catch {} }, []);
+  const watch = useCallback((addr: string) => { const a = addr.trim(); if (!isAddr(a)) return; setAcct({ address: a, label: "Read-only address", readOnly: true }); try { sessionStorage.setItem("wicklift:watch", a); } catch {} setModal(false); }, []);
+  const disconnect = useCallback(() => { live.current = null; setAcct(null); try { sessionStorage.removeItem("wicklift:watch"); } catch {} }, []);
   const chainOf = (a: any) => ((a.chains as string[] | undefined) ?? []).find((c) => c === "solana:mainnet") ?? "solana:mainnet";
   /** Ask the user's own wallet to sign an unsigned base64 transaction. Returns the signed base64 transaction. Never signs anything silently. */
   const signTransaction = useCallback(async (b64: string) => {

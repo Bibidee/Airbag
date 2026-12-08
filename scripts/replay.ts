@@ -15,38 +15,38 @@ const r2 = (x: number | null) => (x === null ? null : Math.round(x * 100) / 100)
 const alive = (a: { liquidatedAt: number | null }) => a.liquidatedAt === null;
 
 function summarize(eps: Episode[]) {
-  const matched = eps.filter((e) => e.airbag.outcome !== "no_match");
+  const matched = eps.filter((e) => e.wicklift.outcome !== "no_match");
   const noneLiq = eps.filter((e) => !alive(e.none));
   const out: Record<string, number> = {};
-  for (const e of eps) out[e.airbag.outcome] = (out[e.airbag.outcome] ?? 0) + 1;
-  const noMatchReasons: Record<string, number> = {}; for (const e of eps) if (e.airbag.outcome === "no_match") noMatchReasons[e.airbag.noMatchReason ?? "unknown"] = (noMatchReasons[e.airbag.noMatchReason ?? "unknown"] ?? 0) + 1;
+  for (const e of eps) out[e.wicklift.outcome] = (out[e.wicklift.outcome] ?? 0) + 1;
+  const noMatchReasons: Record<string, number> = {}; for (const e of eps) if (e.wicklift.outcome === "no_match") noMatchReasons[e.wicklift.noMatchReason ?? "unknown"] = (noMatchReasons[e.wicklift.noMatchReason ?? "unknown"] ?? 0) + 1;
   const first3 = matched.filter((e) => e.entryTs - Math.floor(e.entryTs / 86400) * 86400 >= 0 && (e.horizonTs - e.entryTs) / 86400 > 26);
-  const credited = matched.filter((e) => e.airbag.creditTs !== null);
-  const premiumSum = matched.reduce((s, e) => s + e.airbag.premium, 0);
+  const credited = matched.filter((e) => e.wicklift.creditTs !== null);
+  const premiumSum = matched.reduce((s, e) => s + e.wicklift.premium, 0);
   return {
     episodes: eps.length, matched: matched.length, noMatch: eps.length - matched.length,
     outcomes: out, noMatchReasons,
     noHedgeLiquidated: noneLiq.length,
     avoided: {
-      airbag: noneLiq.filter((e) => alive(e.airbag)).length,
+      wicklift: noneLiq.filter((e) => alive(e.wicklift)).length,
       margin: noneLiq.filter((e) => alive(e.margin)).length,
       expiryModel: noneLiq.filter((e) => alive(e.expiry)).length,
     },
-    liquidatedByArm: { none: noneLiq.length, margin: eps.filter((e) => !alive(e.margin)).length, airbag: eps.filter((e) => !alive(e.airbag)).length, expiryModel: eps.filter((e) => !alive(e.expiry)).length },
-    avgFinalWealth: { none: r2(mean(eps.map((e) => e.none.wealth))), margin: r2(mean(eps.map((e) => e.margin.wealth))), airbag: r2(mean(eps.map((e) => e.airbag.wealth))), expiryModel: r2(mean(eps.map((e) => e.expiry.wealth))) },
-    medianFinalWealth: { none: r2(median(eps.map((e) => e.none.wealth))), margin: r2(median(eps.map((e) => e.margin.wealth))), airbag: r2(median(eps.map((e) => e.airbag.wealth))), expiryModel: r2(median(eps.map((e) => e.expiry.wealth))) },
-    airbagBeatsMargin: eps.filter((e) => e.airbag.wealth > e.margin.wealth + 0.005).length,
-    marginBeatsAirbag: eps.filter((e) => e.margin.wealth > e.airbag.wealth + 0.005).length,
-    airbagBeatsNone: eps.filter((e) => e.airbag.wealth > e.none.wealth + 0.005).length,
-    noneBeatsAirbag: eps.filter((e) => e.none.wealth > e.airbag.wealth + 0.005).length,
-    airbagBeatsExpiryModel: eps.filter((e) => e.airbag.wealth > e.expiry.wealth + 0.005).length,
-    expiryModelBeatsAirbag: eps.filter((e) => e.expiry.wealth > e.airbag.wealth + 0.005).length,
-    avgPremiumPctOfMargin: r2(mean(matched.map((e) => (e.airbag.premium / (DEFAULTS.notional / e.leverage)) * 100))),
-    avgPremiumPctOfMarginFullMonthCover: r2(mean(first3.map((e) => (e.airbag.premium / (DEFAULTS.notional / e.leverage)) * 100))),
-    marginDeliveredPerPremiumDollar: premiumSum > 0 ? r2(credited.reduce((s, e) => s + e.airbag.saleNet, 0) / premiumSum) : null,
+    liquidatedByArm: { none: noneLiq.length, margin: eps.filter((e) => !alive(e.margin)).length, wicklift: eps.filter((e) => !alive(e.wicklift)).length, expiryModel: eps.filter((e) => !alive(e.expiry)).length },
+    avgFinalWealth: { none: r2(mean(eps.map((e) => e.none.wealth))), margin: r2(mean(eps.map((e) => e.margin.wealth))), wicklift: r2(mean(eps.map((e) => e.wicklift.wealth))), expiryModel: r2(mean(eps.map((e) => e.expiry.wealth))) },
+    medianFinalWealth: { none: r2(median(eps.map((e) => e.none.wealth))), margin: r2(median(eps.map((e) => e.margin.wealth))), wicklift: r2(median(eps.map((e) => e.wicklift.wealth))), expiryModel: r2(median(eps.map((e) => e.expiry.wealth))) },
+    wickliftBeatsMargin: eps.filter((e) => e.wicklift.wealth > e.margin.wealth + 0.005).length,
+    marginBeatsWicklift: eps.filter((e) => e.margin.wealth > e.wicklift.wealth + 0.005).length,
+    wickliftBeatsNone: eps.filter((e) => e.wicklift.wealth > e.none.wealth + 0.005).length,
+    noneBeatsWicklift: eps.filter((e) => e.none.wealth > e.wicklift.wealth + 0.005).length,
+    wickliftBeatsExpiryModel: eps.filter((e) => e.wicklift.wealth > e.expiry.wealth + 0.005).length,
+    expiryModelBeatsWicklift: eps.filter((e) => e.expiry.wealth > e.wicklift.wealth + 0.005).length,
+    avgPremiumPctOfMargin: r2(mean(matched.map((e) => (e.wicklift.premium / (DEFAULTS.notional / e.leverage)) * 100))),
+    avgPremiumPctOfMarginFullMonthCover: r2(mean(first3.map((e) => (e.wicklift.premium / (DEFAULTS.notional / e.leverage)) * 100))),
+    marginDeliveredPerPremiumDollar: premiumSum > 0 ? r2(credited.reduce((s, e) => s + e.wicklift.saleNet, 0) / premiumSum) : null,
     creditedRescues: credited.length,
-    avgMinutesCreditBeforeLiqWhenLate: r2(mean(matched.filter((e) => e.airbag.outcome === "too_late_liquidated" && e.airbag.minutesLiqToCredit !== null).map((e) => e.airbag.minutesLiqToCredit!))),
-    wickBeforeTouch: matched.filter((e) => e.airbag.wickBeforeTouch).length,
+    avgMinutesCreditBeforeLiqWhenLate: r2(mean(matched.filter((e) => e.wicklift.outcome === "too_late_liquidated" && e.wicklift.minutesLiqToCredit !== null).map((e) => e.wicklift.minutesLiqToCredit!))),
+    wickBeforeTouch: matched.filter((e) => e.wicklift.wickBeforeTouch).length,
   };
 }
 const byLeverage: Record<string, ReturnType<typeof summarize>> = {};
@@ -69,21 +69,21 @@ const five = episodes.filter((e) => e.leverage === 5);
 const first = (f: (e: Episode) => boolean) => five.filter(f).sort((a, b) => a.entryTs - b.entryTs || a.id.localeCompare(b.id))[0];
 const largest = (f: (e: Episode) => boolean, score: (e: Episode) => number) => five.filter(f).sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id))[0];
 const FEATURED_RULES: { key: string; title: string; rule: string; pick: () => Episode | undefined }[] = [
-  { key: "saved", title: "Airbag saves the position", rule: "Earliest 5x episode where the no-hedge position was liquidated, the same-$ margin position was liquidated, and Airbag credited margin in time and survived.", pick: () => first((e) => !alive(e.none) && !alive(e.margin) && e.airbag.outcome === "rescued_survived") },
-  { key: "saved_margin_also", title: "Airbag saves it, but extra margin also would have", rule: "Earliest 5x episode where Airbag rescued and survived and the margin arm also survived.", pick: () => first((e) => !alive(e.none) && alive(e.margin) && e.airbag.outcome === "rescued_survived") },
-  { key: "too_late", title: "Airbag arrives too late", rule: "Earliest 5x episode where Airbag was matched but the position was liquidated before the deposit was credited.", pick: () => first((e) => e.airbag.outcome === "too_late_liquidated") },
-  { key: "margin_better", title: "Plain extra margin does better", rule: "The 5x episode with the largest final-wealth advantage of margin over Airbag.", pick: () => largest((e) => e.margin.wealth > e.airbag.wealth, (e) => e.margin.wealth - e.airbag.wealth) },
-  { key: "expiry_better", title: "The expiry hedge (model-priced) does better", rule: "The 5x episode with the largest final-wealth advantage of the model-priced expiry hedge over Airbag.", pick: () => largest((e) => e.expiry.wealth > e.airbag.wealth, (e) => e.expiry.wealth - e.airbag.wealth) },
-  { key: "worthless", title: "The premium expires worthless", rule: "Earliest 5x episode where Airbag bought, never alerted, and the market never touched.", pick: () => first((e) => e.airbag.outcome === "never_alerted_survived" && !e.airbag.touched) },
-  { key: "not_needed", title: "Rescue deployed, but the position would have survived anyway", rule: "Earliest 5x episode with outcome deployed_not_needed_survived.", pick: () => first((e) => e.airbag.outcome === "deployed_not_needed_survived") },
-  { key: "no_liquidity", title: "No rescue possible (no bid or market already closed)", rule: "Earliest 5x episode with outcome no_sale_possible_*.", pick: () => first((e) => e.airbag.outcome.startsWith("no_sale_possible")) },
-  { key: "no_match", title: "No suitable contract", rule: "Earliest 5x episode where strike matching returned no suitable contract.", pick: () => first((e) => e.airbag.outcome === "no_match") },
+  { key: "saved", title: "Wicklift saves the position", rule: "Earliest 5x episode where the no-hedge position was liquidated, the same-$ margin position was liquidated, and Wicklift credited margin in time and survived.", pick: () => first((e) => !alive(e.none) && !alive(e.margin) && e.wicklift.outcome === "rescued_survived") },
+  { key: "saved_margin_also", title: "Wicklift saves it, but extra margin also would have", rule: "Earliest 5x episode where Wicklift rescued and survived and the margin arm also survived.", pick: () => first((e) => !alive(e.none) && alive(e.margin) && e.wicklift.outcome === "rescued_survived") },
+  { key: "too_late", title: "Wicklift arrives too late", rule: "Earliest 5x episode where Wicklift was matched but the position was liquidated before the deposit was credited.", pick: () => first((e) => e.wicklift.outcome === "too_late_liquidated") },
+  { key: "margin_better", title: "Plain extra margin does better", rule: "The 5x episode with the largest final-wealth advantage of margin over Wicklift.", pick: () => largest((e) => e.margin.wealth > e.wicklift.wealth, (e) => e.margin.wealth - e.wicklift.wealth) },
+  { key: "expiry_better", title: "The expiry hedge (model-priced) does better", rule: "The 5x episode with the largest final-wealth advantage of the model-priced expiry hedge over Wicklift.", pick: () => largest((e) => e.expiry.wealth > e.wicklift.wealth, (e) => e.expiry.wealth - e.wicklift.wealth) },
+  { key: "worthless", title: "The premium expires worthless", rule: "Earliest 5x episode where Wicklift bought, never alerted, and the market never touched.", pick: () => first((e) => e.wicklift.outcome === "never_alerted_survived" && !e.wicklift.touched) },
+  { key: "not_needed", title: "Rescue deployed, but the position would have survived anyway", rule: "Earliest 5x episode with outcome deployed_not_needed_survived.", pick: () => first((e) => e.wicklift.outcome === "deployed_not_needed_survived") },
+  { key: "no_liquidity", title: "No rescue possible (no bid or market already closed)", rule: "Earliest 5x episode with outcome no_sale_possible_*.", pick: () => first((e) => e.wicklift.outcome.startsWith("no_sale_possible")) },
+  { key: "no_match", title: "No suitable contract", rule: "Earliest 5x episode where strike matching returned no suitable contract.", pick: () => first((e) => e.wicklift.outcome === "no_match") },
 ];
 const SERIES_STEP = 1800; // 30 minutes
 function series(e: Episode) {
   const i0 = Math.floor((e.entryTs - prep.t0) / 60), iH = Math.floor((e.horizonTs - prep.t0) / 60), step = SERIES_STEP / 60;
   const t: number[] = [], px: number[] = [], lo: number[] = [], bid: (number | null)[] = [];
-  const book = e.airbag.ticker ? books.get(e.airbag.ticker)! : null;
+  const book = e.wicklift.ticker ? books.get(e.wicklift.ticker)! : null;
   for (let i = i0; i <= iH; i += step) {
     let l = Infinity; for (let j = i; j < Math.min(i + step, iH + 1); j++) l = Math.min(l, prep.minutes[j].low);
     t.push(prep.minutes[i].t); px.push(r2(prep.minutes[i].close)!); lo.push(r2(l)!);
@@ -93,9 +93,9 @@ function series(e: Episode) {
 }
 // tight 1-minute window around the decisive moment for the zoomed chart
 function zoom(e: Episode) {
-  const anchor = e.airbag.creditTs ?? e.airbag.alertTs ?? e.airbag.marketClosedTs ?? e.none.liquidatedAt ?? e.lowestTs;
+  const anchor = e.wicklift.creditTs ?? e.wicklift.alertTs ?? e.wicklift.marketClosedTs ?? e.none.liquidatedAt ?? e.lowestTs;
   const a = Math.floor((anchor - 90 * 60 - prep.t0) / 60), b = Math.floor((anchor + 60 * 60 - prep.t0) / 60);
-  const book = e.airbag.ticker ? books.get(e.airbag.ticker)! : null; const t: number[] = [], low: number[] = [], close: number[] = [], bid: (number | null)[] = [];
+  const book = e.wicklift.ticker ? books.get(e.wicklift.ticker)! : null; const t: number[] = [], low: number[] = [], close: number[] = [], bid: (number | null)[] = [];
   for (let i = Math.max(0, a); i <= Math.min(prep.minutes.length - 1, b); i++) { const m = prep.minutes[i]; t.push(m.t); low.push(m.low); close.push(m.close); const c = book ? book.bidClose(m.t + 60) : null; bid.push(c ? c.v / 1e4 : null); }
   return { t, low, close, kalshiBid: bid };
 }
@@ -107,7 +107,7 @@ for (const [label, tap, fill, dep] of [["instant (0s)", 0, 0, 0], ["fast (15s)",
   for (const slip of [0, 0.02, 0.05]) {
     const eps = runAll({ ...DEFAULTS, tapSec: tap, fillSec: fill, depositSec: dep, saleSlippage: slip }, [5]);
     const s = summarize(eps);
-    sensitivity.push({ latency: label, totalLatencySec: tap + fill + dep, saleSlippage: slip, episodes: s.episodes, noHedgeLiquidated: s.noHedgeLiquidated, airbagAvoided: s.avoided.airbag, marginAvoided: s.avoided.margin, avgWealth: s.avgFinalWealth, tooLate: s.outcomes["too_late_liquidated"] ?? 0, rescuedSurvived: s.outcomes["rescued_survived"] ?? 0 });
+    sensitivity.push({ latency: label, totalLatencySec: tap + fill + dep, saleSlippage: slip, episodes: s.episodes, noHedgeLiquidated: s.noHedgeLiquidated, wickliftAvoided: s.avoided.wicklift, marginAvoided: s.avoided.margin, avgWealth: s.avgFinalWealth, tooLate: s.outcomes["too_late_liquidated"] ?? 0, rescuedSurvived: s.outcomes["rescued_survived"] ?? 0 });
   }
 }
 
@@ -139,23 +139,23 @@ const q = (a: number[], f: number) => (a.length ? a[Math.min(a.length - 1, Math.
 const leadTimes: Record<string, unknown> = {};
 for (const L of LEVS) {
   const eps = episodes.filter((e) => e.leverage === L && !alive(e.none));
-  const withAlert = eps.filter((e) => e.airbag.alertTs !== null && e.none.liquidatedAt !== null);
-  const leads = withAlert.map((e) => Math.round((e.none.liquidatedAt! - e.airbag.alertTs!) / 60)).sort((a, b) => a - b);
-  const rescued = eps.filter((e) => e.airbag.outcome === "rescued_survived").map((e) => Math.round((e.none.liquidatedAt! - e.airbag.alertTs!) / 60)).sort((a, b) => a - b);
-  const lateEps = eps.filter((e) => e.airbag.outcome === "rescued_then_liquidated" || e.airbag.outcome === "too_late_liquidated");
+  const withAlert = eps.filter((e) => e.wicklift.alertTs !== null && e.none.liquidatedAt !== null);
+  const leads = withAlert.map((e) => Math.round((e.none.liquidatedAt! - e.wicklift.alertTs!) / 60)).sort((a, b) => a - b);
+  const rescued = eps.filter((e) => e.wicklift.outcome === "rescued_survived").map((e) => Math.round((e.none.liquidatedAt! - e.wicklift.alertTs!) / 60)).sort((a, b) => a - b);
+  const lateEps = eps.filter((e) => e.wicklift.outcome === "rescued_then_liquidated" || e.wicklift.outcome === "too_late_liquidated");
   leadTimes[`${L}x`] = {
     baselineLiquidations: eps.length, withAlertBeforeLiquidation: withAlert.length, noAlert: eps.length - withAlert.length,
     leadMinutes: { min: leads[0] ?? null, p25: q(leads, 0.25), median: q(leads, 0.5), p75: q(leads, 0.75), max: leads[leads.length - 1] ?? null },
     rescuedLeadMinutes: { min: rescued[0] ?? null, median: q(rescued, 0.5), max: rescued[rescued.length - 1] ?? null, n: rescued.length },
-    airbagStillLiquidatedAfterAlert: lateEps.length,
-    outcomesAmongBaselineLiquidations: eps.reduce((m: Record<string, number>, e) => ((m[e.airbag.outcome] = (m[e.airbag.outcome] ?? 0) + 1), m), {}),
+    wickliftStillLiquidatedAfterAlert: lateEps.length,
+    outcomesAmongBaselineLiquidations: eps.reduce((m: Record<string, number>, e) => ((m[e.wicklift.outcome] = (m[e.wicklift.outcome] ?? 0) + 1), m), {}),
   };
 }
 
 /* ---- clustering: overlapping episodes ---- */
 const byEvent = completeEvents.map((ev) => {
   const e5 = episodes.filter((e) => e.event === ev && e.leverage === 5), nl = e5.filter((e) => !alive(e.none));
-  return { event: ev, episodes5x: e5.length, noHedgeLiquidated5x: nl.length, airbagAvoided5x: nl.filter((e) => alive(e.airbag)).length, marginAvoided5x: nl.filter((e) => alive(e.margin)).length };
+  return { event: ev, episodes5x: e5.length, noHedgeLiquidated5x: nl.length, wickliftAvoided5x: nl.filter((e) => alive(e.wicklift)).length, marginAvoided5x: nl.filter((e) => alive(e.margin)).length };
 });
 const overlap = {
   entryCadence: "one entry per day at 12:00 UTC (NOT every 12 hours), from the day after an event opens until 2 days before its horizon",
@@ -179,11 +179,11 @@ const dataQuality = {
 /* ---- all-episode table (compact) ---- */
 const compact = episodes.map((e) => ({
   id: e.id, event: e.event, lev: e.leverage, entryTs: e.entryTs, entry: r2(e.entryPrice), liq: r2(e.originalLiq), low: r2(e.lowestPrice),
-  outcome: e.airbag.outcome, strike: e.airbag.strike, askPaid: e.airbag.askPaid, n: e.airbag.contracts, premium: r2(e.airbag.premium),
-  alert: e.airbag.alertTs, reason: e.airbag.alertReason, saleBid: r2(e.airbag.saleBid), net: r2(e.airbag.saleNet), credit: e.airbag.creditTs,
-  liqAt: { none: e.none.liquidatedAt, margin: e.margin.liquidatedAt, airbag: e.airbag.liquidatedAt, expiryModel: e.expiry.liquidatedAt },
-  wealth: { none: r2(e.none.wealth), margin: r2(e.margin.wealth), airbag: r2(e.airbag.wealth), expiryModel: r2(e.expiry.wealth) },
-  wickBeforeTouch: e.airbag.wickBeforeTouch, why: e.airbag.noMatchReason,
+  outcome: e.wicklift.outcome, strike: e.wicklift.strike, askPaid: e.wicklift.askPaid, n: e.wicklift.contracts, premium: r2(e.wicklift.premium),
+  alert: e.wicklift.alertTs, reason: e.wicklift.alertReason, saleBid: r2(e.wicklift.saleBid), net: r2(e.wicklift.saleNet), credit: e.wicklift.creditTs,
+  liqAt: { none: e.none.liquidatedAt, margin: e.margin.liquidatedAt, wicklift: e.wicklift.liquidatedAt, expiryModel: e.expiry.liquidatedAt },
+  wealth: { none: r2(e.none.wealth), margin: r2(e.margin.wealth), wicklift: r2(e.wicklift.wealth), expiryModel: r2(e.expiry.wealth) },
+  wickBeforeTouch: e.wicklift.wickBeforeTouch, why: e.wicklift.noMatchReason,
 }));
 
 const result = {

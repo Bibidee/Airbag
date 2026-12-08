@@ -1,7 +1,7 @@
 /**
  * Jupiter Prediction API adapter (hedge route). https://api.jup.ag/prediction/v1
  *
- * IMPORTANT: this is a DIFFERENT instrument from Airbag's reference market. Jupiter lists Polymarket-sourced
+ * IMPORTANT: this is a DIFFERENT instrument from Wicklift's reference market. Jupiter lists Polymarket-sourced
  * "What price will Solana hit in …?" dip markets that resolve YES if any Binance SOL/USDT 1-minute candle LOW is at or
  * below the strike. Kalshi KXSOLMINMON resolves on CF Benchmarks SOLUSD_RTI. Everything built on this module must
  * label the provider, the resolution source and the fee. Nothing here signs anything: it builds requests, validates
@@ -10,7 +10,7 @@
  * Buys are rejected by Jupiter from US / South Korea / Australia IPs (unsupported_region), so the server is pinned to fra1.
  */
 import { z } from "zod";
-import { BookLevel, StrikeQuote } from "./airbag";
+import { BookLevel, StrikeQuote } from "./wicklift";
 import { parseUsdc } from "./money";
 import { Upstream } from "./upstream";
 

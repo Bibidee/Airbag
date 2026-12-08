@@ -8,7 +8,7 @@
 | Deposit integrity | Built with Rise `buildDepositIxs`, then decoded locally: exactly 3 instructions, known program ids, decoded amounts equal the intended amount, sole signer = user, trader PDA matches, USDC mint. A failure is shown as a failure and never offered for signature. | `lib/phoenix.ts verifyDepositIxs`, `test/phoenix.test.ts` (real SDK output) |
 | Correct account | Only subaccount 0 (cross) is supported for deposits; ambiguous accounts are rejected. | `parseTraderState` tests |
 | Amounts | bigint micro-USDC, strict parsing, floor/ceil helpers, Kalshi quadratic fee with ceil-to-cent. | `test/money.test.ts` |
-| Quote integrity | DFlow orders are validated: mints, exact input amount, min out. Quotes older than 60 s are rejected; a rescue re-quotes before signature. | `lib/dflow.ts`, `lib/airbag.ts` |
+| Quote integrity | DFlow orders are validated: mints, exact input amount, min out. Quotes older than 60 s are rejected; a rescue re-quotes before signature. | `lib/dflow.ts`, `lib/wicklift.ts` |
 | Retries | Uncertain submissions are never retried until the blockhash has expired with the signature absent. | `lib/rescue.ts` tests |
 | Over-deposit | Deposit ≤ min(USDC received, user cap). | reducer tests |
 | False success | "Rescued" only after Phoenix credit ≥ deposit with position alive. | reducer tests, e2e too-late scenario |
@@ -22,7 +22,7 @@
 * Per-IP limiting and the upstream limiter are per serverless instance unless a KV budget is configured.
 * Kalshi, DFlow and Phoenix responses are trusted after schema validation; a malicious upstream could mislead quotes (the wallet still shows the real transaction).
 * The client-side builder relies on the Rise SDK's instruction layout; we verify the decoded amounts and accounts, not the full semantics of the programs.
-* Touch resolution depends on Kalshi's index (CF SOLUSD_RTI); Phoenix liquidates on its own mark. These can disagree. Airbag is contingent margin, not a guarantee.
+* Touch resolution depends on Kalshi's index (CF SOLUSD_RTI); Phoenix liquidates on its own mark. These can disagree. Wicklift is contingent margin, not a guarantee.
 * Live outcome-token purchase/sale is disabled while DFlow metadata is unreachable; that path is tested against fixtures only.
 
 ## Jupiter route controls (added 8 Dec 2026)

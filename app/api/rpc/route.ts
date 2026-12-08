@@ -3,7 +3,7 @@ import { heliusUrl, ipOf, limit } from "@/lib/server";
 
 /**
  * Allowlisted JSON-RPC proxy so the Helius key never reaches the browser. Only the read/simulate/send methods
- * Airbag needs are forwarded; it holds no keys and signs nothing (noncustodial).
+ * Wicklift needs are forwarded; it holds no keys and signs nothing (noncustodial).
  */
 const ALLOWED = new Set(["getLatestBlockhash", "getBlockHeight", "getSignatureStatuses", "getTokenAccountsByOwner", "getTokenAccountBalance", "getBalance", "getAccountInfo", "simulateTransaction", "sendTransaction", "getTransaction", "getSlot", "isBlockhashValid", "getMultipleAccounts"]);
 export const dynamic = "force-dynamic";

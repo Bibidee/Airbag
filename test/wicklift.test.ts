@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { pickStrike, sizeCover, StrikeQuote, BookLevel } from "@/lib/airbag";
+import { pickStrike, sizeCover, StrikeQuote, BookLevel } from "@/lib/wicklift";
 import { liqPriceLong } from "@/lib/liq";
 
 const NOW = 1_800_000_000_000;

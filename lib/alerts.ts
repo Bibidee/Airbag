@@ -7,7 +7,7 @@ export async function saveAlertEmail(email: string, f: typeof fetch = fetch): Pr
   const url = process.env.KV_REST_API_URL, tok = process.env.KV_REST_API_TOKEN;
   if (!url || !tok) return false;
   try {
-    const r = await f(`${url.replace(/\/$/, "")}/sadd/airbag:alert-emails/${encodeURIComponent(email.trim().toLowerCase())}`, { method: "POST", headers: { authorization: `Bearer ${tok}` }, signal: AbortSignal.timeout(5000) });
+    const r = await f(`${url.replace(/\/$/, "")}/sadd/wicklift:alert-emails/${encodeURIComponent(email.trim().toLowerCase())}`, { method: "POST", headers: { authorization: `Bearer ${tok}` }, signal: AbortSignal.timeout(5000) });
     return r.ok;
   } catch { return false; }
 }

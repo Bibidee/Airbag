@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
  * then verified independently: exact shape and programs, decoded amounts, the sole signer, and the trader account, which is
  * RE-DERIVED here from (authority, pda index, subaccount) and compared with what the instructions target. The transaction is
  * also decoded and simulated: it may take at most the authorized USDC and a little SOL.
- *  body: { authority, amountMicro, subaccountIndex }   Airbag only ever asks for min(USDC actually received, user cap).
+ *  body: { authority, amountMicro, subaccountIndex }   Wicklift only ever asks for min(USDC actually received, user cap).
  */
 export async function POST(req: Request) {
   if (!limit(ipOf(req), 10)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });

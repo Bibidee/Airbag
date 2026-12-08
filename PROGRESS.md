@@ -3,7 +3,7 @@
 Branch: `claude/airbag-solana-perps-99xvks`. Deadline: Tue 8 Dec 2026, 4:00pm ET (10:00pm Lagos), verified against the official hackathon page.
 
 ## Done
-* Core libs (money, liq, airbag, phoenix, dflow, upstream limiter, kalshi, rescue reducer): 129+ tests.
+* Core libs (money, liq, wicklift, phoenix, dflow, upstream limiter, kalshi, rescue reducer): 129+ tests.
 * Replay engine, data fetch, `npm run replay`, byte-identical reproducibility test, `public/replay.json`.
 * API routes: rpc (allow-list proxy), status, markets, price, phoenix/trader, dflow/order, dflow/order-status.
 * UI: Protect (live read-only + wallet connect), Demo (resettable, 5 scenarios), Wick Replay, Evidence/status. Mobile + desktop e2e (16 passing).
@@ -12,7 +12,7 @@ Branch: `claude/airbag-solana-perps-99xvks`. Deadline: Tue 8 Dec 2026, 4:00pm ET
 ## Corrective pass (2026-12-08)
 * BigInt DTO bug fixed; route + browser tests; verified on production with a real eligible public account.
 * DFlow/Kalshi situation documented (docs/dflow-situation.md); order route and transaction guard hardened; no live purchase is claimed.
-* Replay corrected (strict alignment, 60 s freshness, fee) with stress tests, lead times, overlap limits; headline 5x: Airbag 8 vs margin 5 of 21 (earlier run said 14). UI/docs updated.
+* Replay corrected (strict alignment, 60 s freshness, fee) with stress tests, lead times, overlap limits; headline 5x: Wicklift 8 vs margin 5 of 21 (earlier run said 14). UI/docs updated.
 * Latest production deploy: commit e28cbca. 156 unit tests, 18 browser tests passing. Screenshots and demo video regenerated from production.
 
 ## Blocked / not done

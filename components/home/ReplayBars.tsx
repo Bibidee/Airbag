@@ -1,5 +1,5 @@
 const D = [{ lev: "3×", a: [1, 0, 1] }, { lev: "5×", a: [21, 16, 13] }, { lev: "10×", a: [97, 60, 94] }] as const;
-const ARMS = ["No hedge", "Margin top-up", "Airbag"]; const COL = ["bg-ink-3", "bg-model", "bg-signal-ink"];
+const ARMS = ["No hedge", "Margin top-up", "Wicklift"]; const COL = ["bg-ink-3", "bg-model", "bg-signal-ink"];
 export function ReplayBars() {
   return (
     <div className="themed space-y-8 rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-lg)] sm:p-8" role="img" aria-label="Liquidations out of 245 entries by leverage and strategy">

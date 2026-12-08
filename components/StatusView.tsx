@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Card, Row, Tag } from "./AirbagParts";
+import { Card, Row, Tag } from "./WickliftParts";
 const Ok = ({ v }: { v: boolean }) => v ? <Tag kind="live">OK</Tag> : <Tag kind="warn">Unavailable</Tag>;
 export default function StatusView() {
   const [s, setS] = useState<any>(null); const [e, setE] = useState<string | null>(null);

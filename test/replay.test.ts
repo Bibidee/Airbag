@@ -25,7 +25,7 @@ const P = { ...LEGACY_PARAMS, tapSec: 20, fillSec: 5, depositSec: 10 };
 const flat = (n: number) => path([[0, 100], [n, 100]], n);
 
 describe("runEpisode mechanics", () => {
-  it("airbag credits margin before liquidation and the position survives a later dip", () => {
+  it("wicklift credits margin before liquidation and the position survives a later dip", () => {
     // price slides to 86 (alert by proximity: 86 <= 85*1.02=86.7) then craters to 80 later
     const sol = path([[0, 100], [600, 86], [900, 86], [1000, 79], [1400, 100]], 1500);
     const m = mkt(85, [c(0, 0.2, 0.3), c(570, 0.6, 0.62)]); // a real bid of 0.60 is visible BEFORE the alert
@@ -33,10 +33,10 @@ describe("runEpisode mechanics", () => {
     const e = runEpisode(prep, [m], books, "E", T0 + 1499 * 60, T0, 5, P)!;
     expect(e.originalLiq).toBeGreaterThan(81); expect(e.originalLiq).toBeLessThan(82);
     expect(e.none.liquidatedAt).not.toBeNull();            // no hedge: price 79 < liq
-    expect(e.airbag.outcome).toBe("rescued_survived");
-    expect(e.airbag.liquidatedAt).toBeNull();
-    expect(e.airbag.creditTs! - e.airbag.alertTs!).toBe(P.tapSec + P.fillSec + P.depositSec);
-    expect(e.airbag.newLiq!).toBeLessThan(e.originalLiq);
+    expect(e.wicklift.outcome).toBe("rescued_survived");
+    expect(e.wicklift.liquidatedAt).toBeNull();
+    expect(e.wicklift.creditTs! - e.wicklift.alertTs!).toBe(P.tapSec + P.fillSec + P.depositSec);
+    expect(e.wicklift.newLiq!).toBeLessThan(e.originalLiq);
   });
   it("is too late when the price gaps through liquidation before the deposit lands", () => {
     // alert condition met at minute 600 (price 86); the very next minute the price is 70 (< liq) — liquidated before credit
@@ -44,31 +44,31 @@ describe("runEpisode mechanics", () => {
     const m = mkt(85, [c(0, 0.2, 0.3), c(590, 0.6, 0.62)]);
     const prep = prepareSol(sol, P); const books = new Map([[m.ticker, new Book(m.candles)]]);
     const e = runEpisode(prep, [m], books, "E", T0 + 1499 * 60, T0, 5, P)!;
-    expect(e.airbag.outcome).toBe("too_late_liquidated"); expect(e.airbag.liquidatedAt).not.toBeNull();
+    expect(e.wicklift.outcome).toBe("too_late_liquidated"); expect(e.wicklift.liquidatedAt).not.toBeNull();
     // proceeds are kept as cash, not lost
-    expect(e.airbag.cashEnd).toBeGreaterThan(e.airbag.premium * 0); expect(e.airbag.wealth).toBeGreaterThan(0);
+    expect(e.wicklift.cashEnd).toBeGreaterThan(e.wicklift.premium * 0); expect(e.wicklift.wealth).toBeGreaterThan(0);
   });
   it("reports 'no_match' with the reason when the strikes cannot protect (liq too close to price)", () => {
     const m = mkt(60, [c(0, 0.1, 0.2)]);
     const prep = prepareSol(flat(300), P); const e = runEpisode(prep, [m], new Map([[m.ticker, new Book(m.candles)]]), "E", T0 + 299 * 60, T0, 5, P)!;
-    expect(e.airbag.outcome).toBe("no_match"); expect(e.airbag.noMatchReason).toBe("no_strike_above_liq");
-    expect(e.airbag.wealth).toBe(e.none.wealth); // unspent budget stays with the user
+    expect(e.wicklift.outcome).toBe("no_match"); expect(e.wicklift.noMatchReason).toBe("no_strike_above_liq");
+    expect(e.wicklift.wealth).toBe(e.none.wealth); // unspent budget stays with the user
   });
   it("a missing ask means no purchase (no invented price)", () => {
     const m = mkt(85, [c(0, 0.2, 0.3), { ...c(1, 0.2, 0.3), askClose: -1, askHigh: -1 }]);
     // ask rows with -1 are ignored (null = no observation); the earlier real ask stands
     const prep = prepareSol(flat(300), P); const e = runEpisode(prep, [m], new Map([[m.ticker, new Book(m.candles)]]), "E", T0 + 299 * 60, T0 + 120, 5, P)!;
-    expect(e.airbag.askPaid).toBeCloseTo(0.3, 6);
+    expect(e.wicklift.askPaid).toBeCloseTo(0.3, 6);
     const none = mkt(85, [c(0, 0.2, 0.3)].map((x) => ({ ...x, askClose: -1, askHigh: -1 })));
     const e2 = runEpisode(prep, [none], new Map([[none.ticker, new Book(none.candles)]]), "E", T0 + 299 * 60, T0 + 120, 5, P)!;
-    expect(e2.airbag.outcome).toBe("no_match"); expect(e2.airbag.noMatchReason).toBe("no_ask");
+    expect(e2.wicklift.outcome).toBe("no_match"); expect(e2.wicklift.noMatchReason).toBe("no_ask");
   });
   it("same-budget margin arm: liquidation price is lower than no-hedge and unspent budget accounting is exact", () => {
     const m = mkt(85, [c(0, 0.2, 0.3)]); const prep = prepareSol(flat(300), P);
     const e = runEpisode(prep, [m], new Map([[m.ticker, new Book(m.candles)]]), "E", T0 + 299 * 60, T0, 5, P)!;
     expect(e.margin.liqPrice).toBeLessThan(e.none.liqPrice);
     expect(e.none.wealth).toBeCloseTo(200 + 33, 6); expect(e.margin.wealth).toBeCloseTo(233, 6); // flat price, nobody liquidated
-    expect(e.airbag.wealth).toBeLessThan(e.none.wealth); // premium is a real cost when nothing happens
+    expect(e.wicklift.wealth).toBeLessThan(e.none.wealth); // premium is a real cost when nothing happens
   });
   it("market that closes between the alert and the user's tap cannot be sold; payout arrives only at settlement", () => {
     // alert fires at the end of minute 599 (price 86 <= 85*1.02); Kalshi closes the market 10 s later, before the 20 s tap completes
@@ -76,15 +76,15 @@ describe("runEpisode mechanics", () => {
     const closeTs = T0 + 600 * 60 + 10;
     const m = mkt(85, [c(0, 0.2, 0.3), c(570, 0.5, 0.52)], closeTs, "yes");
     const prep = prepareSol(sol, P); const e = runEpisode(prep, [m], new Map([[m.ticker, new Book(m.candles)]]), "E", T0 + 1499 * 60, T0, 5, P)!;
-    expect(e.airbag.outcome).toBe("no_sale_possible_survived");
-    expect(e.airbag.saleBid).toBeNull(); expect(e.airbag.saleTs).toBeNull();
-    expect(e.airbag.creditTs).toBe(closeTs + 1800 + P.tapSec + P.depositSec); // settlement-delivered, not instant
+    expect(e.wicklift.outcome).toBe("no_sale_possible_survived");
+    expect(e.wicklift.saleBid).toBeNull(); expect(e.wicklift.saleTs).toBeNull();
+    expect(e.wicklift.creditTs).toBe(closeTs + 1800 + P.tapSec + P.depositSec); // settlement-delivered, not instant
   });
   it("a high bid seen before the close triggers the alert and a real sale at that bid", () => {
     const sol = path([[0, 100], [598, 100], [599, 86], [1500, 86]], 1500);
     const m = mkt(85, [c(0, 0.2, 0.3), c(590, 0.9, 0.95)], T0 + 600 * 60 + 10, "yes");
     const prep = prepareSol(sol, P); const e = runEpisode(prep, [m], new Map([[m.ticker, new Book(m.candles)]]), "E", T0 + 1499 * 60, T0, 5, P)!;
-    expect(e.airbag.alertReason).toBe("bid"); expect(e.airbag.saleBid).toBeCloseTo(0.9, 6); expect(e.airbag.saleNet).toBeGreaterThan(0);
+    expect(e.wicklift.alertReason).toBe("bid"); expect(e.wicklift.saleBid).toBeCloseTo(0.9, 6); expect(e.wicklift.saleNet).toBeGreaterThan(0);
   });
 });
 describe("corrected-method behaviour (strict freshness, alignment, depth, independent expiry)", () => {
@@ -93,16 +93,16 @@ describe("corrected-method behaviour (strict freshness, alignment, depth, indepe
   it("a sale bid older than the freshness limit is NOT a sellable price (legacy would have sold at it)", () => {
     const m = mkt(85, [c(0, 0.2, 0.3), c(570, 0.6, 0.62)]); // last bid observed ~30 min before the sale
     const run = (pp: typeof P) => runEpisode(prepareSol(slide, pp), [m], new Map([[m.ticker, new Book(m.candles)]]), "E", T0 + 1499 * 60, T0 + 60, 5, pp)!;
-    expect(run(P).airbag.saleBid).toBeCloseTo(0.6, 6);                 // legacy: no age check
+    expect(run(P).wicklift.saleBid).toBeCloseTo(0.6, 6);                 // legacy: no age check
     const strict = run({ ...S, maxQuoteAgeSec: 24 * 3600 });           // lenient entry freshness, strict SALE freshness (60 s)
-    expect(strict.airbag.saleBid).toBeNull(); expect(strict.airbag.outcome).toMatch(/^no_sale_possible/);
+    expect(strict.wicklift.saleBid).toBeNull(); expect(strict.wicklift.outcome).toMatch(/^no_sale_possible/);
   });
   it("only a fraction of the contracts sell when depth is limited; the rest is held to settlement", () => {
     const m = mkt(85, [c(0, 0.2, 0.3), c(570, 0.6, 0.62), c(601, 0.6, 0.62)]);
     const run = (f: number) => { const pp = { ...P, saleFillFraction: f }; return runEpisode(prepareSol(slide, pp), [m], new Map([[m.ticker, new Book(m.candles)]]), "E", T0 + 1499 * 60, T0, 5, pp)!; };
     const full = run(1), half = run(0.5);
-    expect(half.airbag.saleNet).toBeGreaterThan(0); expect(half.airbag.saleNet).toBeLessThan(full.airbag.saleNet * 0.6);
-    expect(half.airbag.newLiq!).toBeGreaterThan(full.airbag.newLiq!); // less margin credited => liquidation price falls less
+    expect(half.wicklift.saleNet).toBeGreaterThan(0); expect(half.wicklift.saleNet).toBeLessThan(full.wicklift.saleNet * 0.6);
+    expect(half.wicklift.newLiq!).toBeGreaterThan(full.wicklift.newLiq!); // less margin credited => liquidation price falls less
   });
   it("entry price is known AT the entry time: the close of the minute that ended then, not of the minute that follows", () => {
     const sol = path([[0, 100], [300, 100]], 300); sol[60] = { t: sol[60].t, low: 99, high: 120, close: 120 }; // the minute starting at entry jumps
@@ -114,7 +114,7 @@ describe("corrected-method behaviour (strict freshness, alignment, depth, indepe
   it("the independent expiry comparator exists even when no touch contract matches (coupled one does not)", () => {
     const m = mkt(60, [c(0, 0.1, 0.2)]); // strike below liquidation: touch contract cannot be matched
     const run = (mode: "coupled" | "independent") => { const pp = { ...P, expiryMode: mode }; return runEpisode(prepareSol(flat(300), pp), [m], new Map([[m.ticker, new Book(m.candles)]]), "E", T0 + 299 * 60, T0, 5, pp)!; };
-    expect(run("coupled").airbag.outcome).toBe("no_match"); expect(run("coupled").expiry.contracts).toBe(0);
+    expect(run("coupled").wicklift.outcome).toBe("no_match"); expect(run("coupled").expiry.contracts).toBe(0);
     expect(run("independent").expiry.contracts).toBeGreaterThan(0);
   });
   it("a liquidation residual below 1 lowers wealth only for liquidated arms", () => {

@@ -1,7 +1,7 @@
 /** DEMO fixtures and the simulated market model. Nothing here touches a network, wallet or real funds. */
 import { liqPriceLong, type Perp } from "./liq";
 import { microFromNumber } from "./money";
-import type { StrikeQuote } from "./airbag";
+import type { StrikeQuote } from "./wicklift";
 
 export const DEMO_PERP: Perp = { sizeSol: 10, entry: 82, collateral: 180 };
 export const DEMO_START_MARK = 80;
@@ -36,6 +36,6 @@ export const SCENARIOS: { id: Scenario; name: string; blurb: string }[] = [
   { id: "clean", name: "Clean rescue", blurb: "Sale fills, USDC arrives, deposit is credited in time." },
   { id: "partial_fill", name: "Partial fill", blurb: "Only part of the contracts sell. Deposit is limited to the USDC that actually arrived." },
   { id: "sale_fails", name: "Sale fails", blurb: "The sale order expires unfilled. No USDC; you can retry." },
-  { id: "deposit_uncertain", name: "Uncertain deposit", blurb: "Deposit status is unclear: Airbag refuses a blind retry until the chain settles it." },
+  { id: "deposit_uncertain", name: "Uncertain deposit", blurb: "Deposit status is unclear: Wicklift refuses a blind retry until the chain settles it." },
   { id: "too_late", name: "Too late", blurb: "SOL keeps falling during the steps; the position is liquidated before margin is credited." },
 ];

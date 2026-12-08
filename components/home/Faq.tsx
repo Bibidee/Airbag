@@ -1,9 +1,9 @@
 const QA = [
-  ["Does Airbag hold my money or keys?", "No. It is noncustodial. It never asks for a seed phrase or private key, and every transaction is signed in your own wallet."],
-  ["Is protection guaranteed?", "No. A touch contract can pay less than your loss or expire worthless, prices can gap, and transactions can be delayed. Airbag lowers risk; it does not remove it."],
+  ["Does Wicklift hold my money or keys?", "No. It is noncustodial. It never asks for a seed phrase or private key, and every transaction is signed in your own wallet."],
+  ["Is protection guaranteed?", "No. A touch contract can pay less than your loss or expire worthless, prices can gap, and transactions can be delayed. Wicklift lowers risk; it does not remove it."],
   ["Why are Demo and Replay labeled so heavily?", "Their prices, books and option values are scripted or model-priced, not real fills. We mark every such number so you never mistake it for a quote."],
   ["Why is buying disabled in the live app?", "DFlow’s prediction-market metadata endpoints were unreachable from our environment, so we cannot verify an executable route. We refuse to fake a fill."],
-  ["What does Airbag support?", "One Phoenix SOL long with USDC collateral on cross subaccount 0 and no resting orders. No shorts and no other assets."],
+  ["What does Wicklift support?", "One Phoenix SOL long with USDC collateral on cross subaccount 0 and no resting orders. No shorts and no other assets."],
   ["What does the email alert list do?", "It only stores your address for future liquidation-risk alerts. It is not a login and cannot sign anything."],
 ];
 export function Faq() {

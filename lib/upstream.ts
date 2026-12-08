@@ -120,7 +120,7 @@ export class Upstream {
 export function restBudget(url: string, token: string, perSecond: number, fetchImpl: typeof fetch = fetch): GlobalBudget {
   return {
     async take(name) {
-      const key = `airbag:${name}:${Math.floor(Date.now() / 1000)}`;
+      const key = `wicklift:${name}:${Math.floor(Date.now() / 1000)}`;
       try {
         const r = await fetchImpl(`${url}/pipeline`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify([["INCR", key], ["EXPIRE", key, "3"]]) });
         const j = (await r.json()) as { result: number }[]; return Number(j?.[0]?.result) <= perSecond;

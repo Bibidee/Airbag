@@ -4,7 +4,7 @@
  * bought/sold through DFlow is tracked separately (StrikeQuote.executable). Never used to place orders.
  */
 import { z } from "zod";
-import { BookLevel, StrikeQuote } from "./airbag";
+import { BookLevel, StrikeQuote } from "./wicklift";
 import { Micro, parseUsdc } from "./money";
 import { Upstream } from "./upstream";
 

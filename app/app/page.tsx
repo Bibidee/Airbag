@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import LiveApp from "@/components/LiveApp";
-export const metadata: Metadata = { title: "App · Airbag", description: "Read your Phoenix SOL long, see how close liquidation is, and what protection would cost." };
+export const metadata: Metadata = { title: "App · Wicklift", description: "Read your Phoenix SOL long, see how close liquidation is, and what protection would cost." };
 export default function AppPage() {
   return (
     <div className="space-y-8">

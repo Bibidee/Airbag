@@ -58,13 +58,13 @@ export function parseTraderState(state: any, markPrice: number, baseLotsDecimals
   const subs: any[] = state?.snapshot?.subaccounts ?? [];
   if (!state || !Array.isArray(subs) || subs.length === 0) return { ok: false, rejections: [{ code: "no_account", message: "No Phoenix trader account was found for this wallet." }] };
   const withPositions = subs.filter((s) => (s.positions ?? []).length > 0);
-  if (withPositions.length === 0) return { ok: false, rejections: [{ code: "no_position", message: "This wallet has a Phoenix account but no open position. Airbag protects an existing SOL long." }] };
+  if (withPositions.length === 0) return { ok: false, rejections: [{ code: "no_position", message: "This wallet has a Phoenix account but no open position. Wicklift protects an existing SOL long." }] };
 
   let candidates = withPositions;
   if (opts.subaccountIndex !== undefined) candidates = withPositions.filter((s) => s.subaccountIndex === opts.subaccountIndex);
   const solLongs = candidates.filter((s) => (s.positions ?? []).some((p: any) => p.symbol === "SOL" && big(p.basePositionLots) > 0n));
   if (solLongs.length > 1 && opts.subaccountIndex === undefined) {
-    return { ok: false, rejections: [{ code: "ambiguous_accounts", message: `${solLongs.length} Phoenix subaccounts hold a SOL long (${solLongs.map((s) => s.subaccountIndex).join(", ")}). Choose one account explicitly; Airbag never guesses where to send margin.`, subaccounts: solLongs.map((s) => s.subaccountIndex) }] };
+    return { ok: false, rejections: [{ code: "ambiguous_accounts", message: `${solLongs.length} Phoenix subaccounts hold a SOL long (${solLongs.map((s) => s.subaccountIndex).join(", ")}). Choose one account explicitly; Wicklift never guesses where to send margin.`, subaccounts: solLongs.map((s) => s.subaccountIndex) }] };
   }
   const sub = solLongs[0] ?? candidates[0];
   if (!sub) return { ok: false, rejections: [{ code: "no_position", message: "The selected account has no open position." }] };
@@ -94,9 +94,9 @@ export function parseTraderState(state: any, markPrice: number, baseLotsDecimals
   const calibCollateral = sizeSol * entry - liq * sizeSol * (1 - k);
   const notes: string[] = [];
   if ((pos.conditionalStopLossTriggers ?? []).length || (pos.conditionalTakeProfitTriggers ?? []).length || (pos.stopLossTriggers ?? []).length || (pos.takeProfitTriggers ?? []).length)
-    notes.push("This position has conditional (stop-loss / take-profit) orders. They are left untouched but can close the position independently of Airbag.");
+    notes.push("This position has conditional (stop-loss / take-profit) orders. They are left untouched but can close the position independently of Wicklift.");
   const dev = phoenixLiq ? ((modelLiq - phoenixLiq) / phoenixLiq) * 100 : null;
-  if (dev !== null && Math.abs(dev) > 2) notes.push(`Airbag's margin model differs from Phoenix's own liquidation price by ${dev.toFixed(1)}% (funding, fees or tier effects). Phoenix's figure is used and what-ifs are calibrated to it.`);
+  if (dev !== null && Math.abs(dev) > 2) notes.push(`Wicklift's margin model differs from Phoenix's own liquidation price by ${dev.toFixed(1)}% (funding, fees or tier effects). Phoenix's figure is used and what-ifs are calibrated to it.`);
   return {
     ok: true, notes,
     position: {

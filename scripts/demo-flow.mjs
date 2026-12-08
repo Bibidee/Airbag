@@ -8,7 +8,7 @@ await p.getByRole("button", { name: /Buy .* contracts/ }).click();
 for (let i=0;i<4;i++) await p.getByRole("button", { name: /SOL -?\d+%|SOL −/ }).first().click().catch(()=>{});
 await p.getByRole("button", { name: "SOL -5%" }).click(); await p.getByRole("button", { name: "SOL -5%" }).click();
 await p.waitForTimeout(500);
-await p.getByRole("button", { name: "Deploy Airbag" }).click();
+await p.getByRole("button", { name: "Deploy Wicklift" }).click();
 await p.getByRole("button", { name: /Sign sale/ }).click({ timeout: 5000 });
 await p.getByRole("button", { name: /Sign deposit/ }).click({ timeout: 12000 });
 await p.getByText("Margin credited ✓").waitFor({ timeout: 12000 });

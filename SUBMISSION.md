@@ -1,11 +1,11 @@
-# Airbag: submission pack (for the owner to submit personally; nothing was submitted on your behalf)
+# Wicklift: submission pack (for the owner to submit personally; nothing was submitted on your behalf)
 
 **Deadline:** Tue 8 Dec 2026, 4:00 pm ET = 10:00 pm Lagos (confirmed on the official hackathon page). Check the form's exact fields.
 
-**Name:** Airbag · **Tagline:** Liquidation protection for Solana perps, paid for by a prediction market.
-**Live app:** https://the-airbag.vercel.app (light/dark; `/app` live read-only view, `/demo` sandbox, `/replay`) · **Repo:** https://github.com/Bibidee/Airbag (MIT) · **Video:** `docs/video/airbag-walkthrough.mp4` (43 s real-browser walkthrough, low frame rate) · script in `docs/video-script.md`
+**Name:** Wicklift · **Tagline:** Liquidation protection for Solana perps, paid for by a prediction market.
+**Live app:** https://the-wicklift.vercel.app (light/dark; `/app` live read-only view, `/demo` sandbox, `/replay`) · **Repo:** https://github.com/Bibidee/Airbag (MIT) · **Video:** `docs/video/wicklift-walkthrough.mp4` (43 s real-browser walkthrough, low frame rate) · script in `docs/video-script.md`
 
-**Short:** Airbag turns a Kalshi “how low will SOL get” contract into Phoenix margin: when SOL nears your liquidation price the contract is worth more, so you sell it and deposit the USDC. Two signatures, never atomic, never guaranteed.
+**Short:** Wicklift turns a Kalshi “how low will SOL get” contract into Phoenix margin: when SOL nears your liquidation price the contract is worth more, so you sell it and deposit the USDC. Two signatures, never atomic, never guaranteed.
 
 ## Status at a glance (honest)
 | Works today (real) | Not live today |
@@ -28,13 +28,13 @@ The live page is therefore a read-only risk monitor and protection pricer; the D
 **Target users.** Levered Phoenix SOL traders; later other perps venues.
 
 ## Actual replay results (corrected; simulated, real Coinbase + Kalshi inputs; expiry comparator model-priced; latency assumed)
-| Leverage | Baseline (no-hedge) liquidations | Airbag avoided | Same-$ margin avoided | Expiry comparator (model) avoided | Avg final wealth (none / margin / Airbag) |
+| Leverage | Baseline (no-hedge) liquidations | Wicklift avoided | Same-$ margin avoided | Expiry comparator (model) avoided | Avg final wealth (none / margin / Wicklift) |
 |---|---|---|---|---|---|
 | 3× | 1 | 0 | 1 | 0 | $380.39 / $380.72 / $368.05 |
 | 5× | 21 | 8 | 5 | 7 | $245.78 / $245.14 / $240.19 |
 | 10× | 97 | 3 | 37 | see /replay | $145.03 / $145.71 / $142.84 |
 
-**Corrected 2026-12-08.** The first published run (24 h quote freshness, no sale-bid age check, same-minute-low entry alignment, no perp fee) showed 5×: 14/21 and 10×: Airbag 4 vs margin 35 of 96. The corrected method (strict alignment, 60 s freshness for quotes and sale bids, 3.5 bps taker fee) gives the numbers above. Stress tests (`/replay`, `public/replay.json` → `robustness`): if only 50% of contracts can be sold at the observed bid, Airbag avoids 4/21 at 5× (below margin's 5); 25% → 2; 10% → 1; the combined pessimistic case → 4. Entries are daily at 12:00 UTC, not every 12 h. Episodes overlap heavily (about 9 months; only 3 had 5× liquidations), so they are not independent trials. At 5× the shortest alert-to-baseline-liquidation lead is ≈22.8 h; these liquidations are slow grinds, which is why 0 s–15 min latency changes nothing. The replay does **not** prove execution speed, executable liquidity or live rescue performance. Funding is not modelled; the liquidation fee is undocumented.
+**Corrected 2026-12-08.** The first published run (24 h quote freshness, no sale-bid age check, same-minute-low entry alignment, no perp fee) showed 5×: 14/21 and 10×: Wicklift 4 vs margin 35 of 96. The corrected method (strict alignment, 60 s freshness for quotes and sale bids, 3.5 bps taker fee) gives the numbers above. Stress tests (`/replay`, `public/replay.json` → `robustness`): if only 50% of contracts can be sold at the observed bid, Wicklift avoids 4/21 at 5× (below margin's 5); 25% → 2; 10% → 1; the combined pessimistic case → 4. Entries are daily at 12:00 UTC, not every 12 h. Episodes overlap heavily (about 9 months; only 3 had 5× liquidations), so they are not independent trials. At 5× the shortest alert-to-baseline-liquidation lead is ≈22.8 h; these liquidations are slow grinds, which is why 0 s–15 min latency changes nothing. The replay does **not** prove execution speed, executable liquidity or live rescue performance. Funding is not modelled; the liquidation fee is undocumented.
 Reproduce: `npm run replay`.
 
 **Differentiation.** Uses existing prediction-market liquidity rather than a new venue, and publishes the comparison against the obvious alternatives, including where it loses.

@@ -13,9 +13,9 @@ export function Nav() {
     <header className="fixed inset-x-0 top-3 z-40 px-3 sm:px-6">
       <div className={`glass mx-auto max-w-5xl shadow-[var(--shadow-lg)] ${open ? "rounded-[28px] bg-card! md:rounded-full md:bg-transparent!" : "rounded-full"}`}>
         <div className="flex items-center gap-2 py-2 pl-4 pr-2 sm:gap-3">
-          <Link href="/" className="flex items-center gap-2" aria-label="Airbag home">
+          <Link href="/" className="flex items-center gap-2" aria-label="Wicklift home">
             <span className="relative grid h-7 w-7 place-items-center rounded-full bg-signal"><span className="h-2.5 w-2.5 rounded-full bg-on-signal" /></span>
-            <span className="h-xl text-[22px]">Airbag</span>
+            <span className="h-xl text-[22px]">Wicklift</span>
           </Link>
           <nav aria-label="Primary" className="ml-4 hidden gap-1 md:flex">
             {items.map((i) => { const on = p.startsWith(i.href); return <Link key={i.href} href={i.href} aria-current={on ? "page" : undefined} className={`rounded-full px-3.5 py-2 text-sm font-medium transition-colors ${on ? "bg-ink text-paper" : "text-ink-2 hover:bg-paper-2"}`}>{i.label}</Link>; })}

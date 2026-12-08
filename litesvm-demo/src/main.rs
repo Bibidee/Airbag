@@ -1,7 +1,7 @@
-//! Airbag LiteSVM localnet demo (Phoenix Rise LiteSVM test infrastructure, crate v0.17.0).
+//! Wicklift LiteSVM localnet demo (Phoenix Rise LiteSVM test infrastructure, crate v0.17.0).
 //!
 //! WHAT THIS IS: the real Phoenix and Ember on-chain programs (deployed mainnet bytecode) run inside LiteSVM, in memory.
-//! A test trader opens a SOL long, then deposits USDC into Phoenix margin with the SAME two instructions Airbag builds on
+//! A test trader opens a SOL long, then deposits USDC into Phoenix margin with the SAME two instructions Wicklift builds on
 //! mainnet (Ember deposit + Phoenix deposit_funds). Phoenix's own Hawkeye margin program reports the position state.
 //!
 //! WHAT THIS IS NOT: no mainnet, no real funds, no prediction market. The "hedge proceeds" are TEST USDC minted by the
@@ -44,7 +44,7 @@ fn main() -> R<()> {
     let paths = find_sdk_localnet_program_paths().expect("Phoenix and Ember SBF artifacts (set PHOENIX_MAINNET_BPF_PROGRAMS=1 and PHOENIX_MAINNET_RPC_URL)");
     let mut ctx = SdkLocalnetContext::builder(paths).build()?;
     ctx.set_mark_price("SOL", ENTRY)?;
-    let me = ctx.add_actor("airbag_user", MARGIN_USDC)?;
+    let me = ctx.add_actor("wicklift_user", MARGIN_USDC)?;
 
     // 1. open a SOL long through Phoenix (market order against the localnet spline liquidity)
     let ix = ctx.market_order(&me, "SOL", Side::Bid, SIZE_SOL, ENTRY * 1.01)?;
@@ -55,7 +55,7 @@ fn main() -> R<()> {
     assert!(pos.base_lots > 0, "a long position must exist");
     assert!((open.collateral - 100.0).abs() < 1.0, "quote lot assumption: collateral should read about $100");
 
-    // 2. WITHOUT AIRBAG: where does Phoenix say this account becomes liquidatable?
+    // 2. WITHOUT WICKLIFT: where does Phoenix say this account becomes liquidatable?
     let liq0 = find_liq(&mut ctx, &me)?.expect("a liquidation price must exist");
     let wick_low = ((liq0 - 0.9) * 100.0).round() / 100.0;
     let at_wick_without = snap(&mut ctx, &me, wick_low)?;
@@ -65,7 +65,7 @@ fn main() -> R<()> {
 
     // 3. WITH A (TEST) HEDGE PAYOUT: mint test USDC to the wallet, then deposit it with the real two-instruction Phoenix path
     let before = snap(&mut ctx, &me, ENTRY)?;
-    ctx.airdrop_usdc_to_actor("airbag_user", TEST_HEDGE_PROCEEDS_USDC);
+    ctx.airdrop_usdc_to_actor("wicklift_user", TEST_HEDGE_PROCEEDS_USDC);
     let sent = ctx.deposit_collateral(&me, "USDC", TEST_HEDGE_PROCEEDS_USDC)?;
     let n_events = sent.events().instructions.len();
     let after = snap(&mut ctx, &me, ENTRY)?;

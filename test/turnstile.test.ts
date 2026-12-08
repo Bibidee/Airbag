@@ -25,7 +25,7 @@ describe("alert email", () => {
   it("validates addresses", () => { expect(validEmail("a@b.co")).toBe(true); for (const b of ["", "a@b", "a b@c.com", "@x.com", 5, "a".repeat(300) + "@x.com"]) expect(validEmail(b as any)).toBe(false); });
   it("stores lowercased, url-encoded, with bearer auth; fails closed without a store", async () => {
     const f = ok({ result: 1 }); expect(await saveAlertEmail(" A+b@X.com ", f as any)).toBe(true);
-    const [url, init] = f.mock.calls[0] as any; expect(url).toBe("https://kv.example/sadd/airbag:alert-emails/a%2Bb%40x.com"); expect(init.headers.authorization).toBe("Bearer tok");
+    const [url, init] = f.mock.calls[0] as any; expect(url).toBe("https://kv.example/sadd/wicklift:alert-emails/a%2Bb%40x.com"); expect(init.headers.authorization).toBe("Bearer tok");
     delete process.env.KV_REST_API_URL; expect(await saveAlertEmail("a@b.co", f as any)).toBe(false);
   });
 });

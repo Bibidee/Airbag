@@ -10,9 +10,9 @@ import { ConnectModal } from "@/components/ConnectModal";
 const THEME = `(function(){var d=document.documentElement;d.classList.add("js");try{var t=localStorage.getItem("theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.dataset.theme=t}catch(e){d.dataset.theme="light"}})()`;
 
 export const metadata: Metadata = {
-  title: "Airbag — liquidation protection for Solana perps, priced by prediction markets",
+  title: "Wicklift — liquidation protection for Solana perps, priced by prediction markets",
   description: "Contingent margin for Phoenix SOL longs, paid for with Kalshi “how low will SOL get” contracts. Noncustodial. Every number has a replay.",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://the-airbag.vercel.app"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://the-wicklift.vercel.app"),
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f2efe6" }, { media: "(prefers-color-scheme: dark)", color: "#0a0c0b" }] };
 
@@ -26,7 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Nav /><ConnectModal />
         <main id="main" className="mx-auto w-full max-w-6xl px-4 pb-24 pt-28 sm:px-6">{children}</main>
         <footer className="mx-auto max-w-6xl border-t border-line px-4 py-8 text-xs text-ink-3 sm:px-6">
-          <p className="max-w-3xl leading-relaxed">Airbag is contingent margin, not a guarantee. It can fail if the price gaps, liquidity is thin, an oracle differs from Kalshi’s index, or transactions are delayed. Noncustodial: every transaction is signed by your own wallet. Not financial advice. Open source (MIT). Not independently audited.</p>
+          <p className="max-w-3xl leading-relaxed">Wicklift is contingent margin, not a guarantee. It can fail if the price gaps, liquidity is thin, an oracle differs from Kalshi’s index, or transactions are delayed. Noncustodial: every transaction is signed by your own wallet. Not financial advice. Open source (MIT). Not independently audited.</p>
         </footer>
         </WalletProvider>
       </body>

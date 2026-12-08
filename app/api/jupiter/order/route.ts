@@ -43,7 +43,7 @@ export async function POST(req: Request) {
       if (!(built.requiredSigners ?? []).every((s) => s === b.owner)) return bad("provider_mismatch", 502, { detail: "Jupiter requires an unexpected signer." });
       const g = await guardJupiterSell(built.transaction, b.owner);
       const tk = issueTicket({ owner: b.owner, op: "jupiter_sell", ref: b.positionPubkey, amountMicro: 0n, tx: g.tx });
-      return NextResponse.json({ ticket: tk.ticket, ticketExpiresAt: tk.exp, transaction: built.transaction, execution: built.execution, order: summary(o), simulatedProceedsMicro: { usdc: g.usdcDelta.toString(), jupusd: g.jupusdDelta.toString() }, note: "Proceeds are an estimate from simulation. Airbag deposits only the USDC that is actually observed afterwards." }, { headers: { "cache-control": "no-store" } });
+      return NextResponse.json({ ticket: tk.ticket, ticketExpiresAt: tk.exp, transaction: built.transaction, execution: built.execution, order: summary(o), simulatedProceedsMicro: { usdc: g.usdcDelta.toString(), jupusd: g.jupusdDelta.toString() }, note: "Proceeds are an estimate from simulation. Wicklift deposits only the USDC that is actually observed afterwards." }, { headers: { "cache-control": "no-store" } });
     }
     return bad("bad_request");
   } catch (e) {

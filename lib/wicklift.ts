@@ -1,5 +1,5 @@
 /**
- * Airbag decision logic (pure, unit-tested): strike matching and protection sizing for a SOL long.
+ * Wicklift decision logic (pure, unit-tested): strike matching and protection sizing for a SOL long.
  * Nothing here performs I/O. Quotes carry their own timestamps so staleness is a first-class input.
  */
 import { Micro, MICRO, kalshiTakerFee, mulDivCeil } from "./money";

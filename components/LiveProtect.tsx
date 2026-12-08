@@ -1,10 +1,10 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { pickStrike, sizeCover, type StrikeQuote } from "@/lib/airbag";
+import { pickStrike, sizeCover, type StrikeQuote } from "@/lib/wicklift";
 import { formatUsdc, microFromNumber } from "@/lib/money";
 import { useWallet } from "./WalletProvider";
 import { assess } from "@/lib/monitor";
-import { Card, Row, Tag, usd } from "./AirbagParts";
+import { Card, Row, Tag, usd } from "./WickliftParts";
 
 /**
  * The LIVE purchase / sale / deposit flow (Jupiter prediction route). Every step is an explicit tap that opens the user's own
@@ -64,7 +64,7 @@ export default function LiveProtect({ pos, mark, onRefresh }: { pos: Pos; mark: 
     setBuy({ phase: "submitting", built });
     try { const r = await api("/api/jupiter/execute", { signedTransaction: signed, context: built.execution?.context ?? built.execution, ticket: built.ticket }); const sig = r.result?.signature; setBuy({ phase: "submitted", built, sig, status: String(r.result?.status ?? "submitted") });
       void poll(built.order.orderPubkey, (s) => setBuy((b) => ({ ...b, status: s }))); }
-    catch (e) { setBuy({ phase: "failed", built, err: `${(e as Error).message}${(e as any).uncertain ? " The result is UNCERTAIN: check your wallet and Jupiter before doing anything else. Airbag will not resubmit automatically." : ""}`, uncertain: (e as any).uncertain }); }
+    catch (e) { setBuy({ phase: "failed", built, err: `${(e as Error).message}${(e as any).uncertain ? " The result is UNCERTAIN: check your wallet and Jupiter before doing anything else. Wicklift will not resubmit automatically." : ""}`, uncertain: (e as any).uncertain }); }
   }
 
   // ---- 2. sell
@@ -104,7 +104,7 @@ export default function LiveProtect({ pos, mark, onRefresh }: { pos: Pos; mark: 
   async function signConv() {
     const { built, before } = conv; if (!built) return; setConv({ phase: "signing", built, before });
     try { const sig = await signAndSend(built.transaction); setConv({ phase: "submitted", built, before, sig }); const eff = await confirmEffects(sig, acct!.address); setConv((c) => ({ ...c, eff })); }
-    catch (e) { setConv({ phase: "failed", built, before, err: /reject|denied|cancel/i.test((e as Error).message) ? "You declined in your wallet. Nothing was sent." : `${(e as Error).message} The result may be UNCERTAIN: check your wallet before doing anything else. Airbag will not resubmit automatically.` }); }
+    catch (e) { setConv({ phase: "failed", built, before, err: /reject|denied|cancel/i.test((e as Error).message) ? "You declined in your wallet. Nothing was sent." : `${(e as Error).message} The result may be UNCERTAIN: check your wallet before doing anything else. Wicklift will not resubmit automatically.` }); }
   }
 
   // ---- live monitor: one actionable status from the mark, your liquidation, your held strike and its live bid
@@ -126,7 +126,7 @@ export default function LiveProtect({ pos, mark, onRefresh }: { pos: Pos; mark: 
   async function signDep() {
     const { built, amount, before } = dep; if (!built) return; setDep({ phase: "signing", built, amount, before });
     try { const sig = await signAndSend(built.transaction); setDep({ phase: "submitted", built, amount, before, sig }); void confirmEffects(sig, acct!.address).then((eff) => setDep((d) => ({ ...d, eff }))); for (let i = 0; i < 8; i++) { await new Promise((r) => setTimeout(r, 4000)); onRefresh(); } }
-    catch (e) { setDep({ phase: "failed", built, amount, before, err: /reject|denied|cancel/i.test((e as Error).message) ? "You declined in your wallet. Nothing was sent." : `${(e as Error).message} The result may be UNCERTAIN: check your wallet and Phoenix before doing anything else. Airbag will not resubmit automatically.` }); }
+    catch (e) { setDep({ phase: "failed", built, amount, before, err: /reject|denied|cancel/i.test((e as Error).message) ? "You declined in your wallet. Nothing was sent." : `${(e as Error).message} The result may be UNCERTAIN: check your wallet and Phoenix before doing anything else. Wicklift will not resubmit automatically.` }); }
   }
   const credited = dep.phase === "submitted" && dep.eff?.ok === true && dep.before !== undefined && dep.amount !== undefined && BigInt(pos.collateralMicro) >= dep.before + dep.amount;
 
@@ -204,7 +204,7 @@ export default function LiveProtect({ pos, mark, onRefresh }: { pos: Pos; mark: 
           </Step>
           <Step n={3} title="Deposit the USDC into Phoenix margin">
             {!received || received <= 0n ? <p className="text-sm text-ink-3">Available after step 2 shows real USDC received.</p> : (<div className="space-y-2">
-              <p className="text-sm">Airbag will deposit at most <b>{fm(depositMicro ?? 0n)}</b> (the lower of what arrived and your cap).</p>
+              <p className="text-sm">Wicklift will deposit at most <b>{fm(depositMicro ?? 0n)}</b> (the lower of what arrived and your cap).</p>
               <label className="block text-xs text-ink-3">Your cap in USDC (optional)<input inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} placeholder={fm(received)} className="num mt-1 w-full rounded-lg border border-line bg-paper px-3 py-2 text-base text-ink" /></label>
               {(dep.phase === "idle" || dep.phase === "failed") && <button className={`${btn} bg-signal text-on-signal`} disabled={!depositMicro} onClick={buildDep}>Review deposit</button>}
               {dep.phase === "building" && <p className="text-sm text-ink-3" aria-busy="true">Building and checking the deposit…</p>}

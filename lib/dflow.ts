@@ -10,7 +10,7 @@ import { USDC_MINT } from "./phoenix";
 
 export const DFLOW_TRADE = process.env.DFLOW_TRADE_API ?? "https://dev-quote-api.dflow.net";
 export const DFLOW_META = process.env.DFLOW_METADATA_API ?? "https://dev-prediction-markets-api.dflow.net";
-export const CASH_NOTE = "Some DFlow prediction markets settle in a stablecoin other than USDC. Airbag V1 only proceeds when the settlement mint is USDC.";
+export const CASH_NOTE = "Some DFlow prediction markets settle in a stablecoin other than USDC. Wicklift V1 only proceeds when the settlement mint is USDC.";
 
 /* ------------------------------------------------------------------ metadata */
 export const MarketAccount = z.object({ yesMint: z.string(), noMint: z.string(), marketLedger: z.string().optional(), redemptionStatus: z.string().optional() }).passthrough();

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { compareStrategies, marginGap, plansByExpiry, ASSUMED_SALE_PRICE, type Level, type PlanContract } from "@/lib/planner";
 import { liqPriceLong, type Perp } from "@/lib/liq";
-import { Card, Tag, usd } from "./AirbagParts";
+import { Card, Tag, usd } from "./WickliftParts";
 
 const num = (s: string) => { const n = parseFloat(s); return Number.isFinite(n) ? n : NaN; };
 const lv = (a: { p: string; q: string }[]): Level[] => (a ?? []).map((l) => ({ price: Number(l.p) / 1e6, qty: Number(l.q) }));
